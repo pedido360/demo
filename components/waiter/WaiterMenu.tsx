@@ -1180,11 +1180,11 @@ function WaiterMenuContent({
                                     }
                                     setWorkflowStep("tables");
                                 }}
-                                className="fixed right-4 top-3 z-50 flex min-h-12 w-auto items-center justify-center whitespace-nowrap rounded-xl bg-[#FF6900] px-5 py-3 text-base font-extrabold tracking-wide text-white shadow-lg transition hover:bg-[#E85F00] active:scale-95"
+                                className="fixed right-2 top-2 z-50 flex min-h-6 w-auto items-center justify-center whitespace-nowrap rounded-lg bg-[#FF6900] px-3 py-0.5 text-xs font-bold tracking-wide text-white shadow-lg transition hover:bg-[#E85F00] active:scale-95 [@media(min-width:1024px)_and_(orientation:landscape)]:right-4 [@media(min-width:1024px)_and_(orientation:landscape)]:top-3 [@media(min-width:1024px)_and_(orientation:landscape)]:min-h-12 [@media(min-width:1024px)_and_(orientation:landscape)]:rounded-xl [@media(min-width:1024px)_and_(orientation:landscape)]:px-5 [@media(min-width:1024px)_and_(orientation:landscape)]:py-3 [@media(min-width:1024px)_and_(orientation:landscape)]:text-base"
                             >
                                 <span className="inline-flex items-center gap-2">
                                     <span aria-hidden="true">▦</span>
-                                    CAMBIAR DE MESA
+                                    VOLVER A MESAS
                                     <span aria-hidden="true">→</span>
                                 </span>
                             </button>
@@ -1604,8 +1604,8 @@ function WaiterMenuContent({
             )}
 
             {workflowStep === "catalog" && (
-            <div className="mx-auto grid max-w-6xl gap-6 p-4 pb-28 lg:grid-cols-[1fr_320px] lg:pb-4">
-                <section className="order-last min-w-0 lg:order-none">
+            <div className="mx-auto grid max-w-6xl gap-6 p-4 pb-28 [@media(min-width:1024px)_and_(orientation:landscape)]:grid-cols-[1fr_320px] [@media(min-width:1024px)_and_(orientation:landscape)]:pb-4">
+                <section className="order-last min-w-0 [@media(min-width:1024px)_and_(orientation:landscape)]:order-none">
                     <section className="sticky top-0 z-40 bg-white/95 shadow-sm backdrop-blur-md">
                         <Categories
                             categories={categories}
@@ -1648,12 +1648,12 @@ function WaiterMenuContent({
                     />
                 </section>
 
-                <aside className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border border-gray-200 bg-white p-3 shadow-2xl lg:static lg:order-none lg:h-fit lg:rounded-xl lg:p-5 lg:shadow-sm lg:sticky lg:top-4">
+                <aside className={`fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border border-gray-200 bg-white p-3 shadow-2xl ${orderType === "takeaway" && !selectedTableId && !orderPanelOpen ? "flex items-center gap-2" : orderPanelOpen ? "flex max-h-[90dvh] flex-col" : ""} [@media(min-width:1024px)_and_(orientation:landscape)]:static [@media(min-width:1024px)_and_(orientation:landscape)]:order-none [@media(min-width:1024px)_and_(orientation:landscape)]:h-fit [@media(min-width:1024px)_and_(orientation:landscape)]:rounded-xl [@media(min-width:1024px)_and_(orientation:landscape)]:p-5 [@media(min-width:1024px)_and_(orientation:landscape)]:shadow-sm [@media(min-width:1024px)_and_(orientation:landscape)]:sticky [@media(min-width:1024px)_and_(orientation:landscape)]:top-4`}>
                     <button
                         type="button"
                         onClick={() => setOrderPanelOpen(open => !open)}
                         aria-expanded={orderPanelOpen}
-                        className="flex w-full items-center justify-between gap-3 text-left"
+                        className={`flex w-full shrink-0 items-center justify-between gap-3 text-left ${orderType === "takeaway" && !selectedTableId && !orderPanelOpen ? "min-w-0 flex-1" : ""}`}
                     >
                         <span>
                             <span className="block text-base font-bold">Pedido actual</span>
@@ -1662,12 +1662,12 @@ function WaiterMenuContent({
                                 {items.length === 0 ? " Sin productos" : ` ${formatPrice(items.reduce((total, item) => total + getUnitPrice(item) * item.quantity, 0))}`}
                             </span>
                         </span>
-                        <span className="rounded-full bg-blue-700 px-4 py-2 text-sm font-semibold text-white">
+                        <span className={`shrink-0 whitespace-nowrap rounded-full bg-blue-700 px-3 py-2 text-sm font-semibold text-white`}>
                             {orderPanelOpen ? "Cerrar ▲" : "Ver pedido ▼"}
                         </span>
                     </button>
 
-                    {orderType === "takeaway" && !selectedTableId && (
+                    {orderType === "takeaway" && !selectedTableId && orderPanelOpen && (
                         <div className="mt-3">
                             <label htmlFor="independent-customer-name" className="mb-1 block text-sm font-semibold text-gray-800">Nombre del cliente *</label>
                             <input
@@ -1689,7 +1689,7 @@ function WaiterMenuContent({
                             type="button"
                             onClick={submitOrder}
                             disabled={!recoveryReady || recoveryBlocked || submitting}
-                            className="mt-3 w-full rounded-xl bg-[#FF6900] px-4 py-4 text-base font-bold text-white shadow-lg transition hover:bg-[#E85F00] disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
+                            className={`mt-3 w-full rounded-xl !bg-green-600 px-4 py-4 text-base font-bold text-white shadow-lg transition hover:!bg-green-700 disabled:cursor-not-allowed disabled:opacity-50 [@media(min-width:1024px)_and_(orientation:landscape)]:hidden ${orderType === "takeaway" && !selectedTableId && !orderPanelOpen ? "mt-0 !w-auto shrink-0 whitespace-nowrap px-3 py-3 text-xs" : ""}`}
                         >
                             {!recoveryReady
                                 ? "Recuperando pedido..."
@@ -1697,11 +1697,11 @@ function WaiterMenuContent({
                                     ? "Enviando a cocina..."
                                     : pendingOrder
                                         ? "Reintentar confirmación"
-                                        : "✓ CONFIRMAR E IMPRIMIR ORDEN"}
+                                        : (orderType === "takeaway" && !selectedTableId && !orderPanelOpen ? "✓ CONFIRMAR" : "✓ CONFIRMAR E IMPRIMIR ORDEN")}
                         </button>
                     )}
 
-                    <div className={`${orderPanelOpen ? "block" : "hidden"} mt-3 max-h-[70vh] space-y-4 overflow-y-auto overscroll-contain pb-2 lg:block lg:max-h-none lg:overflow-visible`}>
+                    <div className={`${orderPanelOpen ? "block min-h-0 flex-1 max-h-none" : "hidden"} mt-3 max-h-[70vh] space-y-4 overflow-y-auto overscroll-contain pb-2 [@media(min-width:1024px)_and_(orientation:landscape)]:block [@media(min-width:1024px)_and_(orientation:landscape)]:max-h-none [@media(min-width:1024px)_and_(orientation:landscape)]:overflow-visible`}>
 
                     {items.length === 0 ? (
                         <p className="py-8 text-center text-sm text-gray-500">

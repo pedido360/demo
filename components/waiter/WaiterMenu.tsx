@@ -1344,11 +1344,18 @@ function WaiterMenuContent({
                                 </div>
                             ) : (
                                 <div className="space-y-3">
-                                    {independentOrders.map(order => (
-                                        <details
-                                            key={order.id}
-                                            className="overflow-hidden rounded-xl border border-gray-200 bg-white"
-                                        >
+                                    {[...independentOrders]
+                                        .sort((a, b) => Number(a.canDeliver) - Number(b.canDeliver))
+                                        .map((order, index, sortedOrders) => (
+                                        <div key={order.id}>
+                                            {(index === 0 || sortedOrders[index - 1].canDeliver !== order.canDeliver) && (
+                                                <h3 className="mb-2 mt-3 rounded-lg bg-gray-100 p-3 text-sm font-bold text-gray-800">
+                                                    {order.canDeliver ? "✓ LISTOS PARA ENTREGAR" : "PENDIENTES"}
+                                                </h3>
+                                            )}
+                                            <details
+                                                className="overflow-hidden rounded-xl border border-gray-200 bg-white"
+                                            >
                                             <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 p-4">
                                                 <div>
                                                     <p className="font-bold text-gray-900">
@@ -1537,7 +1544,8 @@ function WaiterMenuContent({
                                                         : "Pedido pendiente: requiere confirmación, pago e impresión completada."}
                                                 </div>
                                             </div>
-                                        </details>
+                                            </details>
+                                        </div>
                                     ))}
                                 </div>
                             )}

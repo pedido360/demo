@@ -34,6 +34,7 @@ interface ConsolidatedOrder {
     subtotal: number;
     delivery_fee: number;
     total: number;
+    payment_method: string;
     created_at: string;
 }
 
@@ -85,6 +86,30 @@ export default function OrdersConsolidated({ orders }: Props) {
         () =>
             filteredOrders.reduce(
                 (sum, order) => sum + Number(order.total || 0),
+                0
+            ),
+        [filteredOrders]
+    );
+
+    const cashTotal = useMemo(
+        () =>
+            filteredOrders.reduce(
+                (sum, order) =>
+                    order.payment_method === "cash"
+                        ? sum + Number(order.total || 0)
+                        : sum,
+                0
+            ),
+        [filteredOrders]
+    );
+
+    const transferTotal = useMemo(
+        () =>
+            filteredOrders.reduce(
+                (sum, order) =>
+                    order.payment_method === "transfer"
+                        ? sum + Number(order.total || 0)
+                        : sum,
                 0
             ),
         [filteredOrders]
@@ -143,6 +168,23 @@ export default function OrdersConsolidated({ orders }: Props) {
                         </p>
                         <p className="mt-1 text-2xl font-extrabold text-[#355B43]">
                             {currency(totalSales)}
+                        </p>
+                    </div>
+                    <div className="rounded-xl bg-[#E8F3EB] p-4">
+                        <p className="text-sm font-semibold text-[#4F805E]">
+                            Recaudado en efectivo
+                        </p>
+                        <p className="mt-1 text-2xl font-extrabold text-[#355B43]">
+                            {currency(cashTotal)}
+                        </p>
+                    </div>
+
+                    <div className="rounded-xl bg-[#E8F3EB] p-4">
+                        <p className="text-sm font-semibold text-[#4F805E]">
+                            Recaudado por transferencia
+                        </p>
+                        <p className="mt-1 text-2xl font-extrabold text-[#355B43]">
+                            {currency(transferTotal)}
                         </p>
                     </div>
                 </div>

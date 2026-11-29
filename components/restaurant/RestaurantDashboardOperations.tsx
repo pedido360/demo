@@ -3,6 +3,7 @@
 import { useState } from "react";
 import PendingOrders, { type PendingOrder } from "@/components/restaurant/PendingOrders";
 import OrdersConsolidated from "@/components/restaurant/OrdersConsolidated";
+import GeneralCollectionConsolidated from "@/components/restaurant/GeneralCollectionConsolidated";
 import RestaurantAccounts from "@/components/restaurant/RestaurantAccounts";
 import RestaurantJourneyHistory from "@/components/restaurant/RestaurantJourneyHistory";
 import WaiterManagement from "@/components/admin/waiters/WaiterManagement";
@@ -20,6 +21,7 @@ export default function RestaurantDashboardOperations({
     const [waiterPanel, setWaiterPanel] = useState<"create" | "list" | null>(null);
     const [tablesPanelOpen, setTablesPanelOpen] = useState(false);
     const [confirmedOrders, setConfirmedOrders] = useState<PendingOrder[]>([]);
+    const [waiterSalesReport, setWaiterSalesReport] = useState<any>(null);
 
     return (
         <>
@@ -44,7 +46,7 @@ export default function RestaurantDashboardOperations({
                 </div>
 
                 <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl">
-                    <RestaurantAccounts />
+                    <RestaurantAccounts onSalesReportChange={setWaiterSalesReport} />
 
                 </div>
             </div>
@@ -68,6 +70,11 @@ export default function RestaurantDashboardOperations({
                     <RestaurantJourneyHistory />
                 </div>
             </div>
+
+            <GeneralCollectionConsolidated
+                orders={confirmedOrders}
+                waiterSalesReport={waiterSalesReport}
+            />
         </section>
 
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">

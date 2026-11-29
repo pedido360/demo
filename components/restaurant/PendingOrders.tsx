@@ -86,9 +86,11 @@ function matchesSearch(order: PendingOrder, value: string) {
     const normalized = value
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
+        .toLowerCase()
+        .trim();
 
     const searchable = [
+        String(order.order_number ?? ""),
         order.customer_name,
         order.address ?? "",
         order.observations ?? "",
@@ -257,6 +259,25 @@ export default function PendingOrders({
                     margin-bottom: 5px;
                     font-weight: 700;
                 }
+                .orders-print-measure .print-manual-totals {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: flex-end;
+                    gap: 6px;
+                    margin: 8px 0;
+                }
+                .orders-print-measure .print-manual-box {
+                    box-sizing: border-box;
+                    width: 72%;
+                    padding: 6px;
+                    border: 1px solid #000;
+                    font-weight: 700;
+                }
+                .orders-print-measure .print-manual-line {
+                    height: 20px;
+                    margin-top: 4px;
+                    border-bottom: 1px solid #000;
+                }
                 .orders-print-measure .print-item { margin-bottom: 8px; }
                 .orders-print-measure .print-total {
                     font-size: 14px;
@@ -277,10 +298,7 @@ export default function PendingOrders({
                 throw new Error("No fue posible medir la altura del ticket.");
             }
 
-            const pageHeightMm = Math.max(
-                10,
-                Math.ceil((measuredHeightPx * 25.4) / 96 + 1)
-            );
+            const pageHeightMm = 250;
 
             const pageStyle = document.createElement("style");
             pageStyle.id = "orders-pending-print-page-size";
@@ -932,6 +950,20 @@ export default function PendingOrders({
                                                             {
                                                                 order.cash_change
                                                             }
+                                                        </div>
+                                                    ) : null}
+
+                                                    {order.delivery_method ===
+                                                    "Domicilio" ? (
+                                                        <div className="print-manual-totals">
+                                                            <div className="print-manual-box">
+                                                                VALOR DOMICILIO:
+                                                                <div className="print-manual-line" />
+                                                            </div>
+                                                            <div className="print-manual-box">
+                                                                TOTAL:
+                                                                <div className="print-manual-line" />
+                                                            </div>
                                                         </div>
                                                     ) : null}
 

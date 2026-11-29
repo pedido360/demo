@@ -49,8 +49,36 @@ const money = (value: number) =>
         maximumFractionDigits: 0,
     }).format(value);
 
-export default function RestaurantAccounts() {
+function matchesOrderSearch(order: any, value: string) {
+    if (!value.trim()) return true;
+
+    const normalized = value
+        .normalize("NFD")
+        .replace(/[\\u0300-\\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+
+    const searchable = [
+        String(order.order_number ?? ""),
+        order.customer_name ?? "",
+    ]
+        .join(" ")
+        .normalize("NFD")
+        .replace(/[\\u0300-\\u036f]/g, "")
+        .toLowerCase();
+
+    return searchable.includes(normalized);
+}
+
+interface RestaurantAccountsProps {
+    onSalesReportChange?: (report: any) => void;
+}
+
+export default function RestaurantAccounts({
+    onSalesReportChange
+}: RestaurantAccountsProps) {
     const [accounts, setAccounts] = useState<Account[]>([]);
+    const [orderSearch, setOrderSearch] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
@@ -110,12 +138,13 @@ export default function RestaurantAccounts() {
             setAccounts(result.accounts ?? []);
             setJourney(result.journey ?? null);
             setSalesReport(result.salesReport ?? null);
+            onSalesReportChange?.(result.salesReport ?? null);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Error consultando cuentas.");
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [onSalesReportChange]);
 
     useEffect(() => {
         queueMicrotask(() => void loadAccounts());
@@ -294,6 +323,23 @@ export default function RestaurantAccounts() {
             !order.delivered
     );
 
+    const independentOrders = (salesReport?.orders ?? []).filter(
+        (order: any) =>
+            order.order_type === "takeaway" && !order.table_session_id
+    );
+
+    const filteredIndependentOrders = independentOrders.filter(
+        (order: any) => matchesOrderSearch(order, orderSearch)
+    );
+
+    const visibleAccounts = orderSearch.trim()
+        ? accounts.filter((account) =>
+            (account.orders ?? []).some((order) =>
+                matchesOrderSearch(order, orderSearch)
+            )
+        )
+        : accounts;
+
     const pendingIndependentPayments = pendingIndependentOrders.flatMap((order: any) =>
         (order.payments ?? [])
             .filter((payment: any) =>
@@ -319,6 +365,25 @@ export default function RestaurantAccounts() {
                 >
                     {loading ? "Actualizando..." : "Actualizar"}
                 </button>
+            </div>
+
+            <div>
+                <label htmlFor="waiter-order-search" className="mb-1 block text-sm font-semibold text-gray-700">
+                    Buscar orden
+                </label>
+                <input
+                    id="waiter-order-search"
+                    type="search"
+                    value={orderSearch}
+                    onChange={(event) => setOrderSearch(event.target.value)}
+                    placeholder="Número de orden o nombre del cliente..."
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+                />
+                {orderSearch.trim() && (
+                    <p className="mt-1 text-xs text-gray-500">
+                        Mostrando coincidencias para: {orderSearch}
+                    </p>
+                )}
             </div>
 
             {error && (
@@ -479,7 +544,7 @@ export default function RestaurantAccounts() {
                                             <h5 className="font-bold text-orange-900">Pedido de esta mesa</h5>
                                             {!account.orders?.length ? (
                                                 <p className="text-sm text-gray-600">No hay pedidos asociados a esta cuenta.</p>
-                                            ) : account.orders.map(order => (
+                                            ) : account.orders.filter(order => matchesOrderSearch(order, orderSearch)).map(order => (
                                                 <div key={order.id} className="space-y-2 rounded-lg border bg-white p-3">
                                                     <div className="flex flex-wrap justify-between gap-2 border-b pb-2">
                                                         <strong>Pedido {order.order_number ?? ""}</strong>
@@ -530,7 +595,9 @@ export default function RestaurantAccounts() {
                     {pendingIndependentOrders.length > 0 && (
                         <div className="space-y-2">
                             <h4 className="font-bold text-blue-900">Pedidos independientes para llevar</h4>
-                            {pendingIndependentOrders.map((order: any) => {
+                            {pendingIndependentOrders
+                                .filter((order: any) => matchesOrderSearch(order, orderSearch))
+                                .map((order: any) => {
                                 const pendingPayments = (order.payments ?? []).filter(
                                     (payment: any) =>
                                         payment.transaction_type === "payment" &&
@@ -916,15 +983,9 @@ export default function RestaurantAccounts() {
                             <>
                                 <div className="space-y-2">
                                     <h4 className="text-sm font-bold text-gray-800">Detalle de movimientos de la jornada</h4>
-                            {(salesReport.orders ?? []).filter((order: any) =>
-                                order.order_type === "takeaway" && !order.table_session_id
-                            ).length === 0 ? (
+                            {filteredIndependentOrders.length === 0 ? (
                                 <p className="text-sm text-gray-500">No hay pedidos independientes en esta jornada.</p>
-                            ) : salesReport.orders
-                                .filter((order: any) =>
-                                    order.order_type === "takeaway" && !order.table_session_id
-                                )
-                                .map((order: any) => (
+                            ) : filteredIndependentOrders.map((order: any) => (
                                 <div key={order.id} className="rounded-lg bg-white p-3 text-sm">
                                     <div className="flex flex-wrap justify-between gap-2">
                                         <span className="font-semibold">
@@ -1027,13 +1088,13 @@ export default function RestaurantAccounts() {
 
             {loading ? (
                 <p className="py-6 text-center text-gray-500">Cargando cuentas...</p>
-            ) : accounts.length === 0 ? (
+            ) : visibleAccounts.length === 0 ? (
                 <p className="rounded-lg bg-gray-50 p-6 text-center text-gray-500">
-                    No hay cuentas abiertas en este momento.
+                    {orderSearch.trim() ? "No se encontraron órdenes con esa búsqueda." : "No hay cuentas abiertas en este momento."}
                 </p>
             ) : (
                 <div className="space-y-4">
-                    {accounts.map(account => {
+                    {visibleAccounts.map(account => {
                         const tableName = account.table?.label ||
                             `Mesa ${account.table?.table_number ?? "—"}`;
 
@@ -1090,12 +1151,12 @@ export default function RestaurantAccounts() {
                                     {productsExpanded === account.sessionId ? "OCULTAR PRODUCTOS" : "VER DETALLE PRODUCTOS"}
                                 </button>
 
-                                {productsExpanded === account.sessionId && (
+                                {(productsExpanded === account.sessionId || Boolean(orderSearch.trim())) && (
                                     <div className="mt-3 space-y-3 rounded-xl border border-orange-200 bg-orange-50 p-4">
                                         <h4 className="font-bold text-orange-900">Detalle de productos de la cuenta</h4>
                                         {!account.orders?.length ? (
                                             <p className="text-sm text-gray-600">No hay pedidos asociados a esta cuenta.</p>
-                                        ) : account.orders.map(order => (
+                                        ) : account.orders.filter(order => matchesOrderSearch(order, orderSearch)).map(order => (
                                             <div key={order.id} className="space-y-2 rounded-lg border bg-white p-3">
                                                 <div className="flex flex-wrap justify-between gap-2 border-b pb-2">
                                                     <strong>Pedido {order.order_number ?? ""}</strong>

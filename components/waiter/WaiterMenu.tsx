@@ -193,6 +193,7 @@ function WaiterMenuContent({
     const [pendingPayment, setPendingPayment] = useState<PendingWaiterPayment | null>(null);
     const [closingSession, setClosingSession] = useState(false);
     const tablesRequestInFlight = useRef(false);
+    const skipIndependentOrderAutoRecovery = useRef(false);
 
     useEffect(() => {
         let active = true;
@@ -336,7 +337,9 @@ function WaiterMenuContent({
                     ? refreshedOrders.find(
                         (order: IndependentTakeawayHistoryOrder) => order.id === current.id
                     )
-                    : recoverableOrder;
+                    : skipIndependentOrderAutoRecovery.current
+                        ? null
+                        : recoverableOrder;
 
                 if (!refreshed) return current;
 
@@ -1282,6 +1285,7 @@ function WaiterMenuContent({
                                 onClick={() => {
                                     setSelectedTableId("");
                                     setCustomerName("");
+                                    skipIndependentOrderAutoRecovery.current = true;
                                     setIndependentOrder(null);
                                     setOrderType("takeaway");
                                     setWorkflowStep("catalog");

@@ -1282,6 +1282,7 @@ function WaiterMenuContent({
                                 onClick={() => {
                                     setSelectedTableId("");
                                     setCustomerName("");
+                                    setIndependentOrder(null);
                                     setOrderType("takeaway");
                                     setWorkflowStep("catalog");
                                 }}

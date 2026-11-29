@@ -1692,7 +1692,8 @@ function WaiterMenuContent({
                         </div>
                     )}
 
-                    {items.length > 0 && (
+                    {items.length > 0 &&
+                        (orderType !== "takeaway" || Boolean(selectedTableId) || orderPanelOpen) && (
                         <button
                             type="button"
                             onClick={submitOrder}

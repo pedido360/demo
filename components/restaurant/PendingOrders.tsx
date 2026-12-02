@@ -7,7 +7,6 @@ import OrdersConsolidated from "./OrdersConsolidated";
 
 import {
     archiveOrder,
-    confirmOrder,
     getConfirmedOrders,
     getPendingOrders,
 } from "@/lib/repositories/order.repository";
@@ -30,6 +29,24 @@ interface OrderItem {
         price?: number;
     }[];
     notes?: string;
+}
+
+interface WhatsAppPrintJob {
+    id: string;
+    order_id: string;
+    destination: "cashier" | "kitchen";
+    status: "queued" | "processing" | "submitted" | "printed" | "failed" | "cancelled";
+    attempt_count: number;
+    last_error: string | null;
+}
+
+interface WhatsAppPrintReprintHistory {
+    id: string;
+    job_id: string;
+    requested_at: string;
+    previous_status: string;
+    attempt_count_at_request: number;
+    requested_by: string;
 }
 
 export interface PendingOrder {
@@ -115,6 +132,9 @@ export default function PendingOrders({
     const [confirmedOrders, setConfirmedOrders] =
         useState<PendingOrder[]>([]);
     const [confirmedOpen, setConfirmedOpen] = useState(false);
+    const [whatsappPrintJobs, setWhatsappPrintJobs] = useState<WhatsAppPrintJob[]>([]);
+    const [whatsappReprintHistory, setWhatsappReprintHistory] = useState<WhatsAppPrintReprintHistory[]>([]);
+    const [reprintingJobId, setReprintingJobId] = useState<string | null>(null);
     const [search, setSearch] = useState("");
     const [expandedOrderId, setExpandedOrderId] = useState<string | null>(
         null
@@ -128,6 +148,7 @@ export default function PendingOrders({
         null
     );
     const [errorMessage, setErrorMessage] = useState("");
+    const [successMessage, setSuccessMessage] = useState("");
     const loadingOrdersRef = useRef(false);
 
     const loadOrders = useCallback(
@@ -149,6 +170,19 @@ export default function PendingOrders({
                     getPendingOrders(restaurantId),
                     getConfirmedOrders(restaurantId),
                 ]);
+
+                const printResponse = await fetch("/api/restaurant/orders/print-jobs");
+                if (printResponse.ok) {
+                    const printResult = await printResponse.json();
+                    if (printResult.success && Array.isArray(printResult.jobs)) {
+                        setWhatsappPrintJobs(printResult.jobs as WhatsAppPrintJob[]);
+                        setWhatsappReprintHistory(
+                            Array.isArray(printResult.history)
+                                ? printResult.history as WhatsAppPrintReprintHistory[]
+                                : []
+                        );
+                    }
+                }
 
                 setOrders(pendingData as PendingOrder[]);
                 setConfirmedOrders(confirmedData as PendingOrder[]);
@@ -191,177 +225,37 @@ export default function PendingOrders({
 
         setConfirmingOrderId(order.id);
         setErrorMessage("");
+        setSuccessMessage("");
 
         try {
-            await confirmOrder(order.id);
-
-            const printNode = Array.from(
-                document.querySelectorAll<HTMLElement>(".print-only")
-            ).find((node) => node.dataset.orderPrintId === order.id);
-
-            if (!printNode) {
-                throw new Error("No se encontró el ticket del pedido.");
-            }
-
-            const printContent =
-                printNode.querySelector<HTMLElement>(".order-print");
-
-            if (!printContent) {
-                throw new Error("No se encontró el contenido del ticket.");
-            }
-
-            const measureStyle = document.createElement("style");
-            measureStyle.textContent = `
-                .orders-print-measure {
-                    display: block !important;
-                    position: fixed !important;
-                    left: -10000px !important;
-                    top: 0 !important;
-                    width: 80mm !important;
-                    visibility: hidden !important;
-                }
-                .orders-print-measure .order-print {
-                    box-sizing: border-box;
-                    width: 100%;
-                    padding: 0 5mm 1mm;
-                    font-family: "Courier New", Courier, monospace;
-                    font-size: 11px;
-                    line-height: 1.35;
-                    color: #000;
-                    background: #fff;
-                }
-                .orders-print-measure .print-center { text-align: center; }
-                .orders-print-measure .print-title {
-                    font-size: 11px;
-                    font-weight: 700;
-                }
-                .orders-print-measure .print-restaurant-name {
-                    margin-top: 2px;
-                    font-size: 16px;
-                    font-weight: 700;
-                    text-transform: uppercase;
-                }
-                .orders-print-measure .print-subtitle {
-                    margin-top: 2px;
-                    font-size: 14px;
-                    font-weight: 700;
-                }
-                .orders-print-measure .print-divider {
-                    margin: 7px 0;
-                    border-top: 1px dashed #000;
-                }
-                .orders-print-measure .print-row {
-                    display: flex;
-                    justify-content: space-between;
-                    gap: 10px;
-                }
-                .orders-print-measure .print-section-title {
-                    margin-bottom: 5px;
-                    font-weight: 700;
-                }
-                .orders-print-measure .print-manual-totals {
-                    display: flex;
-                    flex-direction: column;
-                    align-items: flex-end;
-                    gap: 6px;
-                    margin: 8px 0;
-                }
-                .orders-print-measure .print-manual-box {
-                    box-sizing: border-box;
-                    width: 72%;
-                    padding: 6px;
-                    border: 1px solid #000;
-                    font-weight: 700;
-                }
-                .orders-print-measure .print-manual-line {
-                    height: 20px;
-                    margin-top: 4px;
-                    border-bottom: 1px solid #000;
-                }
-                .orders-print-measure .print-item { margin-bottom: 8px; }
-                .orders-print-measure .print-total {
-                    font-size: 14px;
-                    font-weight: 700;
-                }
-            `;
-
-            document.head.appendChild(measureStyle);
-            printNode.classList.add("orders-print-measure");
-
-            const measuredHeightPx =
-                printContent.getBoundingClientRect().height;
-
-            printNode.classList.remove("orders-print-measure");
-            measureStyle.remove();
-
-            if (!Number.isFinite(measuredHeightPx) || measuredHeightPx <= 0) {
-                throw new Error("No fue posible medir la altura del ticket.");
-            }
-
-            const pageHeightMm = 250;
-
-            const pageStyle = document.createElement("style");
-            pageStyle.id = "orders-pending-print-page-size";
-            pageStyle.textContent =
-                `@page { size: 80mm ${pageHeightMm}mm; margin: 0; }`;
-
-            document.getElementById(pageStyle.id)?.remove();
-            document.head.appendChild(pageStyle);
-
-            const originalParent = printNode.parentNode;
-            const originalNextSibling = printNode.nextSibling;
-
-            if (!originalParent) {
-                pageStyle.remove();
-                throw new Error("No se encontró el contenedor original del ticket.");
-            }
-
-            document.body.appendChild(printNode);
-            printNode.classList.add("print-target");
-
-            let printFinished = false;
-
-            const finishPrint = () => {
-                if (printFinished) return;
-                printFinished = true;
-
-                window.removeEventListener("afterprint", finishPrint);
-                window.clearTimeout(printCleanupTimeout);
-                printNode.classList.remove("print-target");
-                pageStyle.remove();
-
-                if (originalNextSibling && originalNextSibling.parentNode === originalParent) {
-                    originalParent.insertBefore(printNode, originalNextSibling);
-                } else {
-                    originalParent.appendChild(printNode);
-                }
-
-                setConfirmingOrderId(null);
-                setOrders((current) =>
-                    current.filter((item) => item.id !== order.id)
-                );
-                setExpandedOrderId(null);
-
-                void loadOrders(true);
-            };
-
-            window.addEventListener("afterprint", finishPrint);
-
-            const printCleanupTimeout = window.setTimeout(finishPrint, 60000);
-
-            window.setTimeout(() => {
-                try {
-                    window.print();
-                } catch (printError) {
-                    console.error("Error al abrir la impresión del pedido:", printError);
-                    finishPrint();
-                }
-            }, 100);
-        } catch (error) {
-            console.error(error);
-            setErrorMessage(
-                "No fue posible confirmar el pedido."
+            const response = await fetch(
+                `/api/restaurant/orders/${order.id}/confirm-and-queue`,
+                { method: "POST" }
             );
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.error || "No fue posible enviar el pedido a impresión."
+                );
+            }
+
+            setOrders((current) =>
+                current.filter((item) => item.id !== order.id)
+            );
+            setExpandedOrderId(null);
+            setSuccessMessage(
+                "Pedido confirmado y enviado a la cola de impresión de la PC principal."
+            );
+            void loadOrders(true);
+        } catch (error) {
+            console.error("Error al confirmar pedido WhatsApp:", error);
+            setErrorMessage(
+                error instanceof Error
+                    ? error.message
+                    : "No fue posible confirmar y enviar el pedido a impresión."
+            );
+        } finally {
             setConfirmingOrderId(null);
         }
     }
@@ -392,6 +286,58 @@ export default function PendingOrders({
         } finally {
             setArchivingOrderId(null);
         }
+    }
+
+    async function handleRequestReprint(order: PendingOrder, job: WhatsAppPrintJob) {
+        if (reprintingJobId) return;
+
+        const destination = job.destination === "cashier" ? "CAJA" : "COCINA";
+        const confirmed = window.confirm(
+            `¿Solicitar reimpresión de ${destination}?\\n\\nEsta acción generará una nueva copia del ticket seleccionado. Úsala únicamente si no encontraste el ticket físico.`
+        );
+
+        if (!confirmed) return;
+
+        setReprintingJobId(job.id);
+        setErrorMessage("");
+        setSuccessMessage("");
+
+        try {
+            const response = await fetch(
+                `/api/restaurant/orders/${order.id}/print-jobs/${job.id}/reprint`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }),
+                }
+            );
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.error || "No fue posible solicitar la reimpresión.");
+            }
+
+            setSuccessMessage(`Reimpresión de ${destination.toLowerCase()} enviada a la cola.`);
+            await loadOrders(false, true);
+        } catch (error) {
+            setErrorMessage(
+                error instanceof Error ? error.message : "No fue posible solicitar la reimpresión."
+            );
+        } finally {
+            setReprintingJobId(null);
+        }
+    }
+
+    function printStatusLabel(status: WhatsAppPrintJob["status"]) {
+        const labels: Record<WhatsAppPrintJob["status"], string> = {
+            queued: "En cola",
+            processing: "Imprimiendo",
+            submitted: "Enviado al sistema de impresión",
+            printed: "Impresión reportada",
+            failed: "Impresión fallida",
+            cancelled: "Cancelado",
+        };
+        return labels[status];
     }
 
     const filteredOrders = useMemo(
@@ -454,6 +400,11 @@ export default function PendingOrders({
                 {errorMessage && (
                     <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                         {errorMessage}
+                    </div>
+                )}
+                {successMessage && (
+                    <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+                        {successMessage}
                     </div>
                 )}
 
@@ -737,8 +688,8 @@ export default function PendingOrders({
                                                         className="rounded-xl bg-green-600 px-5 py-3 font-bold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
                                                     >
                                                         {confirmingOrderId === order.id
-                                                            ? "Confirmando..."
-                                                            : "✓ Confirmar e imprimir"}
+                                                            ? "Enviando a impresión..."
+                                                            : "✓ Confirmar y enviar a impresión"}
                                                     </button>
                                                 </div>
                                             </div>
@@ -1057,6 +1008,77 @@ export default function PendingOrders({
                                                         ✓ Confirmado
                                                     </p>
                                                 </div>
+                                            </div>
+
+                                            <div className="mt-4 grid gap-3 border-t border-green-200 pt-3 sm:grid-cols-2">
+                                                {(["cashier", "kitchen"] as const).map((destination) => {
+                                                    const job = whatsappPrintJobs.find(
+                                                        (item) => item.order_id === order.id && item.destination === destination
+                                                    );
+                                                    const label = destination === "cashier" ? "Caja" : "Cocina";
+
+                                                    return (
+                                                        <div key={destination} className="rounded-lg border border-gray-200 bg-white p-3">
+                                                            <p className="text-sm font-semibold text-gray-800">
+                                                                Ticket de {label}
+                                                            </p>
+                                                            <p className={`mt-1 text-xs font-medium ${
+                                                                job?.status === "failed" ? "text-red-700" :
+                                                                job?.status === "printed" ? "text-green-700" :
+                                                                job ? "text-blue-700" : "text-gray-500"
+                                                            }`}>
+                                                                {job ? printStatusLabel(job.status) : "Estado no disponible"}
+                                                            </p>
+                                                            {job && (
+                                                                <p className="mt-1 text-xs text-gray-600">
+                                                                    Intentos de impresión: {job.attempt_count}
+                                                                </p>
+                                                            )}
+                                                            {job?.last_error && (
+                                                                <p className="mt-1 break-words text-xs text-red-700">
+                                                                    {job.last_error}
+                                                                </p>
+                                                            )}
+                                                            {job && whatsappReprintHistory.some((item) => item.job_id === job.id) && (
+                                                                <div className="mt-3 border-t border-gray-100 pt-2">
+                                                                    <p className="text-xs font-bold text-gray-700">
+                                                                        Historial de reimpresiones
+                                                                    </p>
+                                                                    <ul className="mt-2 space-y-2">
+                                                                        {whatsappReprintHistory
+                                                                            .filter((item) => item.job_id === job.id)
+                                                                            .map((item) => (
+                                                                                <li key={item.id} className="rounded-md bg-gray-50 p-2 text-xs text-gray-600">
+                                                                                    <p className="font-semibold text-gray-800">
+                                                                                        {item.requested_by}
+                                                                                    </p>
+                                                                                    <p>
+                                                                                        {new Date(item.requested_at).toLocaleString("es-CO")}
+                                                                                    </p>
+                                                                                    <p>
+                                                                                        Estado anterior: {printStatusLabel(item.previous_status as WhatsAppPrintJob["status"])}
+                                                                                    </p>
+                                                                                    <p>
+                                                                                        Intentos acumulados: {item.attempt_count_at_request}
+                                                                                    </p>
+                                                                                </li>
+                                                                            ))}
+                                                                    </ul>
+                                                                </div>
+                                                            )}
+                                                            {job && (job.status === "failed" || job.status === "printed") && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => void handleRequestReprint(order, job)}
+                                                                    disabled={reprintingJobId !== null}
+                                                                    className="mt-3 rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                                                >
+                                                                    {reprintingJobId === job.id ? "Solicitando..." : "No salió la impresión"}
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
                                             </div>
                                         </div>
                                     </article>

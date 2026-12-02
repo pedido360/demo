@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { data, error } = await supabaseAdmin.rpc(
-      "acknowledge_print_job",
+      "acknowledge_any_print_job",
       {
         p_job_id: jobId,
         p_agent_id: agent.id,

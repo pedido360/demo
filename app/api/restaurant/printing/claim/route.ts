@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
         }
 
         const { data: jobs, error: claimError } = await supabaseAdmin.rpc(
-            "claim_print_jobs",
+            "claim_all_print_jobs",
             {
                 p_agent_id: agent.id,
                 p_limit: 1,

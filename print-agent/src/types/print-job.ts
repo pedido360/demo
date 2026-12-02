@@ -48,8 +48,8 @@ export interface DailyMenuItem {
   };
   quantity: number;
   dailyMenu: {
-    menuId: string;
-    menuDate: string;
+    menuId?: string;
+    menuDate?: string;
     size: {
       id: string;
       label: string;
@@ -72,10 +72,16 @@ export interface DailyMenuItem {
 export type PrintOrderItem = NormalProductItem | DailyMenuItem;
 
 export interface PrintJobPayload {
+  channel?: "whatsapp";
+  delivery_method?: "Domicilio" | "Recoger";
   restaurant_name?: string;
   order_number?: number | string;
   order_created_at?: string;
   order_type?: "dine_in" | "takeaway";
+  delivery_details?: {
+    address: string;
+    product_value: number;
+  };
   waiter_name?: string;
   customer_name?: string;
   ticket_type: "CASHIER_CONTROL" | "KITCHEN_ORDER";

@@ -322,21 +322,34 @@ internal sealed class SetupForm : Form
         Directory.CreateDirectory(logsDir);
 
         string configPath = Path.Combine(ConfigDir, "agent.json");
-        WriteConfigurationAtomically(configPath, savedToken, kitchenName, cashierName);
-
         string id = Guid.NewGuid().ToString("N");
         string zipPath = Path.Combine(Path.GetTempPath(), $"pedidos360-agent-{id}.zip");
         string stagingDir = InstallDir + ".staging-" + id;
         string previousDir = InstallDir + ".previous-" + id;
+        string failedDir = InstallDir + ".failed-" + id;
+        string configBackupPath = configPath + ".backup-" + id;
         string logPath = Path.Combine(logsDir, "agent.log");
+
+        bool configExisted = File.Exists(configPath);
+        bool configChanged = false;
         bool previousMoved = false;
         bool newInstallMoved = false;
 
         try
         {
+            // Validar completamente el paquete antes de detener el agente actual.
             ExtractAndValidateBundle(zipPath, stagingDir);
 
             StopPreviousAgent();
+
+            // Conservar la configuración original antes de escribir la nueva.
+            if (configExisted)
+                File.Copy(configPath, configBackupPath, false);
+
+            // Marcar antes: la escritura puede fallar después del reemplazo atómico.
+            configChanged = true;
+            WriteConfigurationAtomically(
+                configPath, savedToken, kitchenName, cashierName);
 
             if (Directory.Exists(InstallDir))
             {
@@ -344,17 +357,8 @@ internal sealed class SetupForm : Form
                 previousMoved = true;
             }
 
-            try
-            {
-                Directory.Move(stagingDir, InstallDir);
-                newInstallMoved = true;
-            }
-            catch
-            {
-                if (previousMoved && !Directory.Exists(InstallDir))
-                    Directory.Move(previousDir, InstallDir);
-                throw;
-            }
+            Directory.Move(stagingDir, InstallDir);
+            newInstallMoved = true;
 
             string runnerPath = Path.Combine(InstallDir, "run-agent.cmd");
             WriteAgentRunner(runnerPath, logPath);
@@ -365,26 +369,123 @@ internal sealed class SetupForm : Form
                 new UTF8Encoding(false));
 
             RegisterStartupTask(runnerPath);
-
             Run("schtasks.exe", new[] { "/Run", "/TN", TaskName });
 
-            bool connected = WaitForAgentConnection(logPath, ConnectionTimeout);
-
-            if (connected && previousMoved && Directory.Exists(previousDir))
-                Directory.Delete(previousDir, true);
-
-            return new InstallResult(connected, logPath);
-        }
-        catch
-        {
-            // Si la nueva carpeta no llegó a ocupar el destino, restaurar la anterior.
-            if (previousMoved && !newInstallMoved &&
-                !Directory.Exists(InstallDir) && Directory.Exists(previousDir))
+            if (!WaitForAgentConnection(logPath, ConnectionTimeout))
             {
-                Directory.Move(previousDir, InstallDir);
+                throw new TimeoutException(
+                    "El agente nuevo no confirmó conexión dentro del tiempo permitido.");
             }
 
-            throw;
+            // La instalación anterior y el respaldo de configuración se conservan.
+            return new InstallResult(true, logPath);
+        }
+        catch (Exception installError)
+        {
+            var recoveryErrors = new List<string>();
+
+            bool previousRestored = false;
+
+            // Cada paso se intenta independientemente para no bloquear la recuperación.
+            if (newInstallMoved && Directory.Exists(InstallDir))
+            {
+                try
+                {
+                    StopPreviousAgent();
+                    Directory.Move(InstallDir, failedDir);
+                }
+                catch (Exception ex)
+                {
+                    recoveryErrors.Add("No se pudo detener o apartar el agente nuevo: " + ex);
+                }
+            }
+
+            if (previousMoved && Directory.Exists(previousDir))
+            {
+                try
+                {
+                    if (Directory.Exists(InstallDir))
+                        throw new IOException(
+                            "No se puede restaurar: la carpeta de instalación sigue ocupada.");
+
+                    Directory.Move(previousDir, InstallDir);
+                    previousRestored = true;
+                }
+                catch (Exception ex)
+                {
+                    recoveryErrors.Add("No se pudo restaurar la instalación anterior: " + ex);
+                }
+            }
+
+            if (configChanged)
+            {
+                try
+                {
+                    if (configExisted && File.Exists(configBackupPath))
+                        File.Copy(configBackupPath, configPath, true);
+                    else if (!configExisted && File.Exists(configPath))
+                        File.Delete(configPath);
+                }
+                catch (Exception ex)
+                {
+                    recoveryErrors.Add("No se pudo restaurar la configuración: " + ex);
+                }
+            }
+
+            string? recoveryRunner = null;
+            if (previousRestored)
+            {
+                recoveryRunner = Path.Combine(InstallDir, "run-agent.cmd");
+            }
+            else if (!previousMoved && !newInstallMoved && Directory.Exists(InstallDir))
+            {
+                // La instalación anterior nunca se movió.
+                recoveryRunner = Path.Combine(InstallDir, "run-agent.cmd");
+            }
+
+            if (recoveryRunner != null)
+            {
+                try
+                {
+                    if (!File.Exists(recoveryRunner))
+                        throw new FileNotFoundException(
+                            "La instalación restaurada no contiene su ejecutable de arranque.",
+                            recoveryRunner);
+
+                    RegisterStartupTask(recoveryRunner);
+                    Run("schtasks.exe", new[] { "/Run", "/TN", TaskName });
+                }
+                catch (Exception ex)
+                {
+                    recoveryErrors.Add("No se pudo reactivar el agente restaurado: " + ex);
+                }
+            }
+            else if (!previousMoved && !Directory.Exists(InstallDir))
+            {
+                // Primera instalación fallida: intentar retirar la tarea incompleta.
+                try
+                {
+                    Run("schtasks.exe", new[]
+                    {
+                        "/Delete", "/TN", TaskName, "/F"
+                    });
+                }
+                catch (Exception ex)
+                {
+                    recoveryErrors.Add("No se pudo retirar la tarea de la primera instalación: " + ex);
+                }
+            }
+
+            string details = recoveryErrors.Count == 0
+                ? "Se ejecutó el procedimiento de recuperación."
+                : "La recuperación encontró errores:\n" +
+                  string.Join("\n", recoveryErrors);
+
+            throw new InvalidOperationException(
+                $"La instalación nueva falló: {installError.Message}\n{details}\n" +
+                $"Respaldo de configuración: {configBackupPath}\n" +
+                $"Instalación fallida conservada en: {failedDir}",
+                installError);
         }
         finally
         {
@@ -427,7 +528,8 @@ internal sealed class SetupForm : Form
         {
             ConfigDir, "/grant:r",
             $"{SystemSid}:(OI)(CI)F",
-            $"{AdministratorsSid}:(OI)(CI)F"
+            $"{AdministratorsSid}:(OI)(CI)F",
+            "/T", "/C"
         });
 
         string probePath = Path.Combine(ConfigDir, ".pedidos360-write-test");

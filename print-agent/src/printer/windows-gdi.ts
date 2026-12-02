@@ -139,41 +139,64 @@ public static class Pedidos360GdiPrinter {
 
             doc.DefaultPageSettings.Margins = new Margins(5, 5, 5, 5);
 
-            using (Font font = new Font("Consolas", 11))
+            using (Font normalFont = new Font("Consolas", 11))
+            using (Font bigFont = new Font("Consolas", 16, FontStyle.Bold))
             using (StringFormat format =
                 new StringFormat(StringFormat.GenericTypographic)) {
 
-                string remaining = content;
+                const string bigOn = "[[P360_BIG_ON]]";
+                const string bigOff = "[[P360_BIG_OFF]]";
+
+                string[] rawLines = content.Replace("\\r", "").Split('\\n');
+                var printLines = new System.Collections.Generic.List<
+                    System.Tuple<string, bool>>();
+
+                foreach (string rawLine in rawLines) {
+                    bool isBig = rawLine.Contains(bigOn);
+                    string cleanLine = rawLine
+                        .Replace(bigOn, "")
+                        .Replace(bigOff, "");
+                    printLines.Add(System.Tuple.Create(cleanLine, isBig));
+                }
+
+                int lineIndex = 0;
 
                 doc.PrintPage += (sender, e) => {
                     RectangleF bounds = e.MarginBounds;
-                    int fitted = 0;
-                    int lines = 0;
+                    float y = bounds.Top;
 
-                    e.Graphics.MeasureString(
-                        remaining,
-                        font,
-                        bounds.Size,
-                        format,
-                        out fitted,
-                        out lines
-                    );
+                    while (lineIndex < printLines.Count) {
+                        var line = printLines[lineIndex];
+                        Font font = line.Item2 ? bigFont : normalFont;
 
-                    if (fitted <= 0 && remaining.Length > 0)
-                        fitted = 1;
+                        SizeF measured = e.Graphics.MeasureString(
+                            line.Item1.Length == 0 ? " " : line.Item1,
+                            font,
+                            (int)Math.Ceiling(bounds.Width),
+                            format
+                        );
 
-                    string pageText = remaining.Substring(0, fitted);
+                        float lineHeight = Math.Max(
+                            font.GetHeight(e.Graphics),
+                            measured.Height
+                        );
 
-                    e.Graphics.DrawString(
-                        pageText,
-                        font,
-                        Brushes.Black,
-                        bounds,
-                        format
-                    );
+                        if (y + lineHeight > bounds.Bottom && y > bounds.Top)
+                            break;
 
-                    remaining = remaining.Substring(fitted);
-                    e.HasMorePages = remaining.Length > 0;
+                        e.Graphics.DrawString(
+                            line.Item1,
+                            font,
+                            Brushes.Black,
+                            new RectangleF(bounds.Left, y, bounds.Width, lineHeight),
+                            format
+                        );
+
+                        y += lineHeight;
+                        lineIndex++;
+                    }
+
+                    e.HasMorePages = lineIndex < printLines.Count;
                 };
 
                 doc.Print();

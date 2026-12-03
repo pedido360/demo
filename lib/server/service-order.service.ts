@@ -8,6 +8,10 @@ export interface ServiceOrderRequest {
     orderType: ServiceOrderType;
     tableSessionId: string | null;
     customerName: string | null;
+    deliveryMethod: "delivery" | "pickup" | null;
+    deliveryAddress: string | null;
+    deliveryPhone: string | null;
+    informationalPaymentMethod: "cash" | "transfer" | null;
     idempotencyKey: string;
     items: unknown[];
     notes?: string | null;
@@ -163,6 +167,42 @@ export function validateServiceOrderRequest(
         fail("El nombre del cliente es obligatorio para pedidos independientes.");
     }
 
+    const independent = input.orderType === "takeaway" && tableSessionId === null;
+
+    const deliveryMethod = independent
+        ? input.deliveryMethod === "delivery" ? "delivery" : "pickup"
+        : null;
+
+    if (independent && input.deliveryMethod != null &&
+        input.deliveryMethod !== "delivery" && input.deliveryMethod !== "pickup") {
+        fail("La modalidad de entrega no es válida.");
+    }
+
+    const deliveryAddress = independent && deliveryMethod === "delivery"
+        ? typeof input.deliveryAddress === "string" ? input.deliveryAddress.trim().slice(0, 250) : ""
+        : null;
+
+    const deliveryPhone = independent && deliveryMethod === "delivery"
+        ? typeof input.deliveryPhone === "string" ? input.deliveryPhone.trim().slice(0, 30) : ""
+        : null;
+
+    if (independent && deliveryMethod === "delivery" && !deliveryAddress) {
+        fail("La dirección de entrega es obligatoria.");
+    }
+
+    if (independent && deliveryMethod === "delivery" && !deliveryPhone) {
+        fail("El teléfono de contacto es obligatorio.");
+    }
+
+    const informationalPaymentMethod = independent
+        ? input.informationalPaymentMethod === "transfer" ? "transfer" : "cash"
+        : null;
+
+    if (independent && input.informationalPaymentMethod != null &&
+        input.informationalPaymentMethod !== "cash" && input.informationalPaymentMethod !== "transfer") {
+        fail("La forma de pago informativa no es válida.");
+    }
+
     const idempotencyKey = requiredId(
         input.idempotencyKey,
         "La clave de confirmación"
@@ -187,6 +227,10 @@ export function validateServiceOrderRequest(
         orderType: input.orderType,
         tableSessionId,
         customerName,
+        deliveryMethod,
+        deliveryAddress,
+        deliveryPhone,
+        informationalPaymentMethod,
         idempotencyKey,
         items: input.items,
         notes,
@@ -878,6 +922,10 @@ export async function confirmWaiterServiceOrder(
         total: subtotal,
         notes: request.notes,
         customer_name: request.customerName,
+        delivery_method: request.deliveryMethod,
+        delivery_address: request.deliveryAddress,
+        delivery_phone: request.deliveryPhone,
+        informational_payment_method: request.informationalPaymentMethod,
     };
 
     const kitchenPayload = {
@@ -888,16 +936,24 @@ export async function confirmWaiterServiceOrder(
         items: validatedItems,
         notes: request.notes,
         customer_name: request.customerName,
+        delivery_method: request.deliveryMethod,
+        delivery_address: request.deliveryAddress,
+        delivery_phone: request.deliveryPhone,
+        informational_payment_method: request.informationalPaymentMethod,
     };
 
     const { data, error } = await supabaseAdmin.rpc(
-        "confirm_service_order",
+        "confirm_service_order_with_delivery",
         {
             p_restaurant_id: restaurantId,
             p_waiter_id: waiterId,
             p_order_type: request.orderType,
             p_table_session_id: request.tableSessionId,
             p_customer_name: request.customerName,
+            p_delivery_method: request.deliveryMethod,
+            p_delivery_address: request.deliveryAddress,
+            p_delivery_phone: request.deliveryPhone,
+            p_informational_payment_method: request.informationalPaymentMethod,
             p_items: validatedItems,
             p_subtotal: subtotal,
             p_total: subtotal,

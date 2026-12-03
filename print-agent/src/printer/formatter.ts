@@ -228,13 +228,29 @@ export function formatTicket(
   }
 
   if (payload.order_type === "takeaway") {
-    lines.push(payload.table_label?.trim() || "PARA LLEVAR");
+    if (payload.delivery_method === "delivery") {
+      lines.push("[[P360_BIG_ON]]DOMICILIO[[P360_BIG_OFF]]");
+    } else if (payload.delivery_method === "pickup") {
+      lines.push("[[P360_BIG_ON]]PARA RECOGER[[P360_BIG_OFF]]");
+    } else {
+      lines.push(payload.table_label?.trim() || "PARA LLEVAR");
+    }
   } else if (payload.table_label) {
     lines.push(`Mesa: ${payload.table_label}`);
   }
 
   if (payload.waiter_name) lines.push(`Mesero: ${payload.waiter_name}`);
   if (payload.customer_name?.trim()) lines.push(`CLIENTE: ${payload.customer_name.trim()}`);
+
+  if (payload.order_type === "takeaway" && payload.delivery_method) {
+    if (payload.delivery_method === "delivery") {
+      if (payload.delivery_address?.trim()) lines.push(`Direccion: ${payload.delivery_address.trim()}`);
+      if (payload.delivery_phone?.trim()) lines.push(`Telefono: ${payload.delivery_phone.trim()}`);
+    }
+    if (payload.informational_payment_method) {
+      lines.push(`FORMA DE PAGO: ${payload.informational_payment_method === "transfer" ? "TRANSFERENCIA" : "EFECTIVO"}`);
+    }
+  }
 
   if (!isKitchen && payload.warning) {
     lines.push("");

@@ -23,8 +23,12 @@ interface PendingWaiterOrder {
     tableSessionId: string | null;
     selectedTableId: string;
     customerName: string;
+    deliveryMethod?: "delivery" | "pickup";
+    deliveryAddress?: string;
+    deliveryPhone?: string;
+    informationalPaymentMethod?: "cash" | "transfer";
     items: ProductSelection[];
-    notes: null;
+    notes: string | null;
 }
 
 interface WaiterSessionAccount {
@@ -90,6 +94,10 @@ interface IndependentTakeawayOrder {
 interface IndependentTakeawayHistoryOrder {
     id: string;
     customer_name: string | null;
+    delivery_method?: "delivery" | "pickup" | null;
+    delivery_address?: string | null;
+    delivery_phone?: string | null;
+    informational_payment_method?: "cash" | "transfer" | null;
     order_number: number | string | null;
     order_type: string;
     status: string;
@@ -147,6 +155,11 @@ function WaiterMenuContent({
     const [items, setItems] = useState<ProductSelection[]>([]);
     const [orderType, setOrderType] = useState<"dine_in" | "takeaway">("takeaway");
     const [customerName, setCustomerName] = useState("");
+    const [deliveryMethod, setDeliveryMethod] = useState<"delivery" | "pickup">("pickup");
+    const [deliveryAddress, setDeliveryAddress] = useState("");
+    const [deliveryPhone, setDeliveryPhone] = useState("");
+    const [informationalPaymentMethod, setInformationalPaymentMethod] = useState<"cash" | "transfer">("cash");
+    const [independentNotes, setIndependentNotes] = useState("");
     const [tables, setTables] = useState<Array<{
         id: string;
         table_number: number;
@@ -225,6 +238,11 @@ function WaiterMenuContent({
                     setOrderType(parsed.orderType);
                     setSelectedTableId(parsed.selectedTableId);
                     setCustomerName(typeof parsed.customerName === "string" ? parsed.customerName : "");
+                    setDeliveryMethod(parsed.deliveryMethod === "delivery" ? "delivery" : "pickup");
+                    setDeliveryAddress(typeof parsed.deliveryAddress === "string" ? parsed.deliveryAddress : "");
+                    setDeliveryPhone(typeof parsed.deliveryPhone === "string" ? parsed.deliveryPhone : "");
+                    setInformationalPaymentMethod(parsed.informationalPaymentMethod === "transfer" ? "transfer" : "cash");
+                    setIndependentNotes(typeof parsed.notes === "string" ? parsed.notes : "");
                     setOrderMessage(
                         "Se recuperó una confirmación pendiente. Reintenta con el mismo pedido para verificar su resultado."
                     );
@@ -790,9 +808,19 @@ function WaiterMenuContent({
             return;
         }
 
-        if (!pendingOrder && orderType === "takeaway" && !selectedTableId && !customerName.trim()) {
-            setOrderMessage("Escribe el nombre del cliente para el pedido independiente.");
-            return;
+        if (!pendingOrder && orderType === "takeaway" && !selectedTableId) {
+            if (!customerName.trim()) {
+                setOrderMessage("Escribe el nombre del cliente.");
+                return;
+            }
+            if (deliveryMethod === "delivery" && !deliveryAddress.trim()) {
+                setOrderMessage("Escribe la dirección de entrega.");
+                return;
+            }
+            if (deliveryMethod === "delivery" && !deliveryPhone.trim()) {
+                setOrderMessage("Escribe el teléfono de contacto.");
+                return;
+            }
         }
 
         setSubmitting(true);
@@ -815,8 +843,12 @@ function WaiterMenuContent({
                     tableSessionId,
                     selectedTableId,
                     customerName: !tableSessionId && orderType === "takeaway" ? customerName.trim() : "",
+                    deliveryMethod: !tableSessionId && orderType === "takeaway" ? deliveryMethod : undefined,
+                    deliveryAddress: !tableSessionId && orderType === "takeaway" && deliveryMethod === "delivery" ? deliveryAddress.trim() : "",
+                    deliveryPhone: !tableSessionId && orderType === "takeaway" && deliveryMethod === "delivery" ? deliveryPhone.trim() : "",
+                    informationalPaymentMethod: !tableSessionId && orderType === "takeaway" ? informationalPaymentMethod : undefined,
                     items: structuredClone(items),
-                    notes: null,
+                    notes: !tableSessionId && orderType === "takeaway" ? (independentNotes.trim() || null) : null,
                 };
 
                 // Persistir antes de enviar: si se pierde la respuesta,
@@ -834,6 +866,10 @@ function WaiterMenuContent({
                         orderType: request.orderType,
                         tableSessionId: request.tableSessionId,
                         customerName: request.customerName,
+                        deliveryMethod: request.deliveryMethod ?? "pickup",
+                        deliveryAddress: request.deliveryAddress ?? "",
+                        deliveryPhone: request.deliveryPhone ?? "",
+                        informationalPaymentMethod: request.informationalPaymentMethod ?? "cash",
                         idempotencyKey: request.idempotencyKey,
                         items: request.items,
                         notes: request.notes,
@@ -1371,6 +1407,16 @@ function WaiterMenuContent({
                                                             Cliente: {order.customer_name}
                                                         </p>
                                                     )}
+                                                    {order.delivery_method && (
+                                                        <p className="text-sm font-bold text-blue-700">
+                                                            {order.delivery_method === "delivery" ? "DOMICILIO" : "PARA RECOGER"}
+                                                        </p>
+                                                    )}
+                                                    {order.informational_payment_method && (
+                                                        <p className="text-xs font-semibold text-gray-600">
+                                                            Pago informado: {order.informational_payment_method === "transfer" ? "TRANSFERENCIA" : "EFECTIVO"}
+                                                        </p>
+                                                    )}
                                                     <p className="text-xs text-gray-500">
                                                         {new Date(order.created_at).toLocaleString("es-CO")}
                                                     </p>
@@ -1395,6 +1441,13 @@ function WaiterMenuContent({
                                                     >
                                                         {order.canDeliver ? "Ver pedido autorizado" : "Continuar pedido"}
                                                     </button>
+                                                )}
+                                                {order.delivery_method === "delivery" && (
+                                                    <div className="rounded-lg bg-blue-50 p-3 text-sm">
+                                                        <p className="font-bold text-blue-900">DATOS DE DOMICILIO</p>
+                                                        <p>Dirección: {order.delivery_address || "No registrada"}</p>
+                                                        <p>Teléfono: {order.delivery_phone || "No registrado"}</p>
+                                                    </div>
                                                 )}
                                                 <div>
                                                     <h4 className="mb-2 text-sm font-bold text-gray-800">
@@ -1681,19 +1734,93 @@ function WaiterMenuContent({
                     </button>
 
                     {orderType === "takeaway" && !selectedTableId && orderPanelOpen && (
-                        <div className="mt-3">
-                            <label htmlFor="independent-customer-name" className="mb-1 block text-sm font-semibold text-gray-800">Nombre del cliente *</label>
-                            <input
-                                id="independent-customer-name"
-                                type="text"
-                                maxLength={80}
-                                required
-                                value={customerName}
-                                onChange={event => setCustomerName(event.target.value)}
-                                disabled={Boolean(pendingOrder) || submitting}
-                                placeholder="Nombre de quien recoge el pedido"
-                                className="w-full rounded-xl border border-gray-300 px-3 py-3 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
-                            />
+                        <div className="mt-3 space-y-3">
+                            <label className="block text-sm font-semibold text-gray-800">
+                                Modalidad del pedido *
+                                <select
+                                    value={deliveryMethod}
+                                    onChange={event => setDeliveryMethod(event.target.value as "delivery" | "pickup")}
+                                    disabled={Boolean(pendingOrder) || submitting}
+                                    className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3 text-sm"
+                                >
+                                    <option value="pickup">RECOGER</option>
+                                    <option value="delivery">DOMICILIO</option>
+                                </select>
+                            </label>
+
+                            <label className="block text-sm font-semibold text-gray-800">
+                                Nombre del cliente *
+                                <input
+                                    type="text"
+                                    maxLength={80}
+                                    required
+                                    value={customerName}
+                                    onChange={event => setCustomerName(event.target.value)}
+                                    disabled={Boolean(pendingOrder) || submitting}
+                                    placeholder="Nombre del cliente"
+                                    className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3 text-sm"
+                                />
+                            </label>
+
+                            {deliveryMethod === "delivery" && (
+                                <>
+                                    <label className="block text-sm font-semibold text-gray-800">
+                                        Dirección de entrega *
+                                        <input
+                                            type="text"
+                                            maxLength={250}
+                                            required
+                                            value={deliveryAddress}
+                                            onChange={event => setDeliveryAddress(event.target.value)}
+                                            disabled={Boolean(pendingOrder) || submitting}
+                                            placeholder="Dirección completa"
+                                            className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3 text-sm"
+                                        />
+                                    </label>
+                                    <label className="block text-sm font-semibold text-gray-800">
+                                        Teléfono de contacto *
+                                        <input
+                                            type="tel"
+                                            maxLength={30}
+                                            required
+                                            value={deliveryPhone}
+                                            onChange={event => setDeliveryPhone(event.target.value)}
+                                            disabled={Boolean(pendingOrder) || submitting}
+                                            placeholder="Teléfono del cliente"
+                                            className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3 text-sm"
+                                        />
+                                    </label>
+                                </>
+                            )}
+
+                            <label className="block text-sm font-semibold text-gray-800">
+                                Forma de pago informativa *
+                                <select
+                                    value={informationalPaymentMethod}
+                                    onChange={event => setInformationalPaymentMethod(event.target.value as "cash" | "transfer")}
+                                    disabled={Boolean(pendingOrder) || submitting}
+                                    className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3 text-sm"
+                                >
+                                    <option value="cash">EFECTIVO</option>
+                                    <option value="transfer">TRANSFERENCIA</option>
+                                </select>
+                                <span className="mt-1 block text-xs font-normal text-gray-500">
+                                    Solo informativo. No registra pagos ni modifica saldos.
+                                </span>
+                            </label>
+
+                            <label className="block text-sm font-semibold text-gray-800">
+                                Observaciones (opcional)
+                                <textarea
+                                    value={independentNotes}
+                                    onChange={event => setIndependentNotes(event.target.value)}
+                                    disabled={Boolean(pendingOrder) || submitting}
+                                    maxLength={1000}
+                                    rows={3}
+                                    placeholder="Indicaciones adicionales para el pedido"
+                                    className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3 text-sm"
+                                />
+                            </label>
                         </div>
                     )}
 

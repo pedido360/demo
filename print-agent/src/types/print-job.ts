@@ -73,7 +73,10 @@ export type PrintOrderItem = NormalProductItem | DailyMenuItem;
 
 export interface PrintJobPayload {
   channel?: "whatsapp";
-  delivery_method?: "Domicilio" | "Recoger";
+  delivery_method?: "Domicilio" | "Recoger" | "delivery" | "pickup";
+  delivery_address?: string | null;
+  delivery_phone?: string | null;
+  informational_payment_method?: "cash" | "transfer" | null;
   restaurant_name?: string;
   order_number?: number | string;
   order_created_at?: string;

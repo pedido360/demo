@@ -870,7 +870,7 @@ export default function PendingOrders({
                                                         DATOS DEL CLIENTE
                                                     </div>
 
-                                                    <div>
+                                                    <div className="print-customer-name">
                                                         Nombre:{" "}
                                                         {order.customer_name ||
                                                             "Sin nombre"}

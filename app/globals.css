@@ -150,6 +150,18 @@ body {
         color: #000;
         background: #fff;
         visibility: visible !important;
+        overflow: visible !important;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .print-target .order-print .print-customer-name {
+        display: block;
+        width: 100%;
+        white-space: pre-wrap !important;
+        overflow-wrap: anywhere !important;
+        word-break: normal;
+        line-height: 1.3;
     }
 
     .print-target .print-center { text-align: center; }

@@ -32,6 +32,24 @@ export default function RestaurantContent({
     const [selectedCategory, setSelectedCategory] =
         useState("");
 
+    const orderedCategories = useMemo(() => {
+        const restaurantName = data.restaurant.name?.trim().toLocaleLowerCase();
+        const restaurantSlug = data.restaurant.slug?.trim().toLocaleLowerCase();
+
+        if (
+            restaurantName !== "mr peters burger" &&
+            restaurantSlug !== "mr-peters-burger"
+        ) {
+            return data.categories;
+        }
+
+        return [...data.categories].sort((a, b) => {
+            const aIsCombos = a.name.trim().toLocaleLowerCase() === "combos";
+            const bIsCombos = b.name.trim().toLocaleLowerCase() === "combos";
+            return Number(bIsCombos) - Number(aIsCombos);
+        });
+    }, [data.categories, data.restaurant.name, data.restaurant.slug]);
+
     function handleSelectCategory(categoryId: string) {
         setSelectedCategory(categoryId);
         requestAnimationFrame(() => {
@@ -64,7 +82,7 @@ export default function RestaurantContent({
 
     useEffect(() => {
 
-        if (data.categories.length === 0) {
+        if (orderedCategories.length === 0) {
             return;
         }
 
@@ -77,7 +95,7 @@ export default function RestaurantContent({
         ) {
 
             const dailyMenuCategory =
-                data.categories.find(
+                orderedCategories.find(
                     (category) =>
                         category.id === "daily-menu"
                 );
@@ -109,13 +127,13 @@ export default function RestaurantContent({
         if (!selectedCategory) {
 
             setSelectedCategory(
-                data.categories[0].id
+                orderedCategories[0].id
             );
 
         }
 
     }, [
-        data.categories,
+        orderedCategories,
         data.restaurant.slug,
         selectedCategory,
     ]);
@@ -393,7 +411,7 @@ export default function RestaurantContent({
 
             <section id="menu-del-dia-demo" className="sticky top-0 z-40 bg-white/95 shadow-sm backdrop-blur-md">
                 <Categories
-                    categories={data.categories}
+                    categories={orderedCategories}
                     selectedCategory={selectedCategory}
                     onSelectCategory={handleSelectCategory}
                 />

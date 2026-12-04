@@ -1714,12 +1714,12 @@ function WaiterMenuContent({
                     />
                 </section>
 
-                <aside className={`fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border border-gray-200 bg-white p-3 shadow-2xl ${orderType === "takeaway" && !selectedTableId && !orderPanelOpen ? "flex items-center gap-2" : orderPanelOpen ? "flex max-h-[90dvh] flex-col" : ""} [@media(min-width:1024px)_and_(orientation:landscape)]:static [@media(min-width:1024px)_and_(orientation:landscape)]:order-none [@media(min-width:1024px)_and_(orientation:landscape)]:h-fit [@media(min-width:1024px)_and_(orientation:landscape)]:rounded-xl [@media(min-width:1024px)_and_(orientation:landscape)]:p-5 [@media(min-width:1024px)_and_(orientation:landscape)]:shadow-sm [@media(min-width:1024px)_and_(orientation:landscape)]:sticky [@media(min-width:1024px)_and_(orientation:landscape)]:top-4`}>
+                <aside className={`fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border border-gray-200 bg-white p-3 shadow-2xl ${orderType === "takeaway" && !selectedTableId && !orderPanelOpen ? "flex items-center gap-2" : orderPanelOpen ? "flex max-h-[70dvh] flex-col overflow-y-auto overscroll-contain" : ""} [@media(min-width:1024px)_and_(orientation:landscape)]:static [@media(min-width:1024px)_and_(orientation:landscape)]:order-none [@media(min-width:1024px)_and_(orientation:landscape)]:h-fit [@media(min-width:1024px)_and_(orientation:landscape)]:rounded-xl [@media(min-width:1024px)_and_(orientation:landscape)]:p-5 [@media(min-width:1024px)_and_(orientation:landscape)]:shadow-sm [@media(min-width:1024px)_and_(orientation:landscape)]:sticky [@media(min-width:1024px)_and_(orientation:landscape)]:top-4`}>
                     <button
                         type="button"
                         onClick={() => setOrderPanelOpen(open => !open)}
                         aria-expanded={orderPanelOpen}
-                        className={`flex w-full shrink-0 items-center justify-between gap-3 text-left ${orderType === "takeaway" && !selectedTableId && !orderPanelOpen ? "min-w-0 flex-1" : ""}`}
+                        className={`sticky top-0 z-10 flex w-full shrink-0 items-center justify-between gap-3 bg-white py-2 text-left ${orderType === "takeaway" && !selectedTableId && !orderPanelOpen ? "min-w-0 flex-1" : ""}`}
                     >
                         <span>
                             <span className="block text-base font-bold">Pedido actual</span>

@@ -151,6 +151,7 @@ function WaiterMenuContent({
     const [search, setSearch] = useState("");
     const [workflowStep, setWorkflowStep] = useState<"tables" | "service" | "catalog">("tables");
     const [orderPanelOpen, setOrderPanelOpen] = useState(false);
+    const [deliveryDetailsOpen, setDeliveryDetailsOpen] = useState(true);
     const [selectedCategory, setSelectedCategory] = useState(data.categories.find(category => category.isActive)?.id ?? "all");
     const [items, setItems] = useState<ProductSelection[]>([]);
     const [orderType, setOrderType] = useState<"dine_in" | "takeaway">("takeaway");
@@ -1735,6 +1736,16 @@ function WaiterMenuContent({
 
                     {orderType === "takeaway" && !selectedTableId && orderPanelOpen && (
                         <div className="mt-3 space-y-3">
+                            <button
+                                type="button"
+                                onClick={() => setDeliveryDetailsOpen(open => !open)}
+                                aria-expanded={deliveryDetailsOpen}
+                                className="w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-800"
+                            >
+                                {deliveryDetailsOpen ? "Ocultar datos ▲" : "Mostrar datos ▼"}
+                            </button>
+                            {deliveryDetailsOpen && (
+                            <>
                             <label className="block text-sm font-semibold text-gray-800">
                                 Modalidad del pedido *
                                 <select
@@ -1821,6 +1832,8 @@ function WaiterMenuContent({
                                     className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3 text-sm"
                                 />
                             </label>
+                            </>
+                            )}
                         </div>
                     )}
 

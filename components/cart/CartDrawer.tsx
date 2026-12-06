@@ -62,7 +62,13 @@ export default function CartDrawer({
     const [customerName, setCustomerName] =
         useState("");
 
+    const [customerPhone, setCustomerPhone] =
+        useState("");
+
     const [address, setAddress] =
+        useState("");
+
+    const [neighborhood, setNeighborhood] =
         useState("");
 
     const [deliveryMethod, setDeliveryMethod] =
@@ -82,9 +88,10 @@ export default function CartDrawer({
 
     const canContinueToPayment =
         customerName.trim() !== "" &&
+        customerPhone.trim() !== "" &&
         (
             deliveryMethod === "Recoger" ||
-            address.trim() !== ""
+            (address.trim() !== "" && neighborhood.trim() !== "")
         );
 
     const canSend =
@@ -128,9 +135,14 @@ export default function CartDrawer({
             totalPrice,
             {
                 customerName,
+                customerPhone,
                 address:
                     deliveryMethod === "Domicilio"
                         ? address
+                        : "",
+                neighborhood:
+                    deliveryMethod === "Domicilio"
+                        ? neighborhood
                         : "",
                 restaurantAddress: restaurant.address,
                 deliveryMethod,
@@ -163,11 +175,18 @@ export default function CartDrawer({
 
                 customerName,
 
+                customerPhone,
+
                 deliveryMethod,
 
                 address:
                     deliveryMethod === "Domicilio"
                         ? address
+                        : "",
+
+                neighborhood:
+                    deliveryMethod === "Domicilio"
+                        ? neighborhood
                         : "",
 
                 paymentMethod,
@@ -238,53 +257,6 @@ export default function CartDrawer({
         return null;
     }
 
-    function StepIndicator() {
-        return (
-            <div className="sticky top-0 z-10 border-b bg-white px-5 py-4">
-                <div className="flex items-center justify-center gap-2 text-sm font-bold">
-                    <span
-                        className={`rounded-full px-4 py-2 ${
-                            checkoutStep === "cart"
-                                ? "bg-red-600 text-white"
-                                : "bg-red-50 text-red-700"
-                        }`}
-                    >
-                        1. PEDIDO
-                    </span>
-
-                    <span className="text-gray-300">
-                        ›
-                    </span>
-
-                    <span
-                        className={`rounded-full px-4 py-2 ${
-                            checkoutStep === "customer"
-                                ? "bg-red-600 text-white"
-                                : checkoutStep === "payment"
-                                    ? "bg-red-50 text-red-700"
-                                    : "bg-gray-100 text-gray-400"
-                        }`}
-                    >
-                        2. DATOS
-                    </span>
-
-                    <span className="text-gray-300">
-                        ›
-                    </span>
-
-                    <span
-                        className={`rounded-full px-4 py-2 ${
-                            checkoutStep === "payment"
-                                ? "bg-red-600 text-white"
-                                : "bg-gray-100 text-gray-400"
-                        }`}
-                    >
-                        3. PAGO
-                    </span>
-                </div>
-            </div>
-        );
-    }
 
     return (
         <>
@@ -296,7 +268,9 @@ export default function CartDrawer({
                     setCheckoutStep("cart");
                     clearCart();
                     setCustomerName("");
+                    setCustomerPhone("");
                     setAddress("");
+                    setNeighborhood("");
                     setDeliveryMethod("Domicilio");
                     setPaymentMethod("Efectivo");
                     setCashChange("");
@@ -338,7 +312,35 @@ export default function CartDrawer({
                         </button>
                     </header>
 
-                    <StepIndicator />
+                    <div className="sticky top-0 z-10 border-b bg-white px-5 py-4">
+                        <div className="flex items-center justify-center gap-2 text-sm font-bold">
+                            <span className={`rounded-full px-4 py-2 ${
+                                checkoutStep === "cart"
+                                    ? "bg-red-600 text-white"
+                                    : "bg-red-50 text-red-700"
+                            }`}>
+                                1. PEDIDO
+                            </span>
+                            <span className="text-gray-300">›</span>
+                            <span className={`rounded-full px-4 py-2 ${
+                                checkoutStep === "customer"
+                                    ? "bg-red-600 text-white"
+                                    : checkoutStep === "payment"
+                                        ? "bg-red-50 text-red-700"
+                                        : "bg-gray-100 text-gray-400"
+                            }`}>
+                                2. DATOS
+                            </span>
+                            <span className="text-gray-300">›</span>
+                            <span className={`rounded-full px-4 py-2 ${
+                                checkoutStep === "payment"
+                                    ? "bg-red-600 text-white"
+                                    : "bg-gray-100 text-gray-400"
+                            }`}>
+                                3. PAGO
+                            </span>
+                        </div>
+                    </div>
 
                     <div className="flex-1 overflow-y-auto p-5">
                         {items.length === 0 ? (
@@ -369,20 +371,48 @@ export default function CartDrawer({
 
                                 <div>
                                     <label className="mb-2 block text-sm font-medium">
-                                        👤 Nombre
-                                        <span className="text-red-600">
-                                            {" "}*
-                                        </span>
+                                        ¿Cómo quieres recibir tu pedido?
                                     </label>
 
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => setDeliveryMethod("Domicilio")}
+                                            className={`rounded-xl border-2 p-2 text-left transition ${
+                                                deliveryMethod === "Domicilio"
+                                                    ? "border-red-600 bg-red-50"
+                                                    : "border-gray-200 bg-white hover:border-gray-300"
+                                            }`}
+                                        >
+                                            <div className="text-lg">🛵</div>
+                                            <div className="mt-1 text-sm font-semibold">Domicilio</div>
+                                            <div className="text-xs text-gray-500">Recíbelo en tu dirección</div>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setDeliveryMethod("Recoger")}
+                                            className={`rounded-xl border-2 p-2 text-left transition ${
+                                                deliveryMethod === "Recoger"
+                                                    ? "border-red-600 bg-red-50"
+                                                    : "border-gray-200 bg-white hover:border-gray-300"
+                                            }`}
+                                        >
+                                            <div className="text-lg">🏪</div>
+                                            <div className="mt-1 text-sm font-semibold">Recoger</div>
+                                            <div className="text-xs text-gray-500">Recógelo en el restaurante</div>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium">
+                                        👤 Nombre <span className="text-red-600">*</span>
+                                    </label>
                                     <input
                                         type="text"
                                         value={customerName}
-                                        onChange={(e) =>
-                                            setCustomerName(
-                                                e.target.value
-                                            )
-                                        }
+                                        onChange={(e) => setCustomerName(e.target.value)}
                                         placeholder="Ej: Juan Pérez"
                                         className="w-full rounded-xl border border-gray-300 p-3 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100"
                                     />
@@ -390,68 +420,21 @@ export default function CartDrawer({
 
                                 <div>
                                     <label className="mb-2 block text-sm font-medium">
-                                        ¿Cómo quieres recibir tu pedido?
+                                        📱 Teléfono de confirmación <span className="text-red-600">*</span>
                                     </label>
-
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setDeliveryMethod(
-                                                    "Domicilio"
-                                                )
-                                            }
-                                            className={`rounded-2xl border-2 p-4 text-left transition ${
-                                                deliveryMethod ===
-                                                "Domicilio"
-                                                    ? "border-red-600 bg-red-50"
-                                                    : "border-gray-200 bg-white hover:border-gray-300"
-                                            }`}
-                                        >
-                                            <div className="text-xl">
-                                                🛵
-                                            </div>
-
-                                            <div className="mt-2 font-semibold">
-                                                Domicilio
-                                            </div>
-
-                                            <div className="mt-1 text-xs text-gray-500">
-                                                Recíbelo en tu dirección
-                                            </div>
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setDeliveryMethod(
-                                                    "Recoger"
-                                                )
-                                            }
-                                            className={`rounded-2xl border-2 p-4 text-left transition ${
-                                                deliveryMethod ===
-                                                "Recoger"
-                                                    ? "border-red-600 bg-red-50"
-                                                    : "border-gray-200 bg-white hover:border-gray-300"
-                                            }`}
-                                        >
-                                            <div className="text-xl">
-                                                🏪
-                                            </div>
-
-                                            <div className="mt-2 font-semibold">
-                                                Recoger
-                                            </div>
-
-                                            <div className="mt-1 text-xs text-gray-500">
-                                                Recógelo en el restaurante
-                                            </div>
-                                        </button>
-                                    </div>
+                                    <input
+                                        type="tel"
+                                        inputMode="tel"
+                                        value={customerPhone}
+                                        onChange={(e) => setCustomerPhone(e.target.value)}
+                                        placeholder="Ej: 300 123 4567"
+                                        className="w-full rounded-xl border border-gray-300 p-3 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100"
+                                    />
                                 </div>
 
                                 {deliveryMethod ===
                                     "Domicilio" && (
+                                    <>
                                     <div>
                                         <label className="mb-2 block text-sm font-medium">
                                             📍 Dirección
@@ -464,14 +447,26 @@ export default function CartDrawer({
                                             type="text"
                                             value={address}
                                             onChange={(e) =>
-                                                setAddress(
-                                                    e.target.value
-                                                )
+                                                setAddress(e.target.value)
                                             }
                                             placeholder="Agrega tu dirección de entrega 📍"
                                             className="w-full rounded-xl border border-gray-300 p-3 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100"
                                         />
                                     </div>
+
+                                    <div>
+                                        <label className="mb-2 block text-sm font-medium">
+                                            🏘️ Barrio <span className="text-red-600">*</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={neighborhood}
+                                            onChange={(e) => setNeighborhood(e.target.value)}
+                                            placeholder="Ej: Cabecera"
+                                            className="w-full rounded-xl border border-gray-300 p-3 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100"
+                                        />
+                                    </div>
+                                    </>
                                 )}
 
                                 <div>

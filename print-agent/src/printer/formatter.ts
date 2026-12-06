@@ -119,6 +119,14 @@ function formatWhatsAppTicket(
     lines.push(`CLIENTE: ${payload.customer_name.trim()}`);
   }
 
+  if (payload.delivery_phone?.trim()) {
+    lines.push(`Telefono: ${payload.delivery_phone.trim()}`);
+  }
+
+  if (isDelivery && payload.delivery_neighborhood?.trim()) {
+    lines.push(`Barrio: ${payload.delivery_neighborhood.trim()}`);
+  }
+
   if (!isKitchen && isDelivery && payload.delivery_details?.address.trim()) {
     lines.push(`Direccion: ${payload.delivery_details.address.trim()}`);
   }
@@ -168,7 +176,10 @@ function formatWhatsAppTicket(
     if (payload.delivery_details.address.trim()) {
       lines.push(`Direccion: ${payload.delivery_details.address.trim()}`);
     }
-    lines.push("Telefono: __________________");
+    if (payload.delivery_neighborhood?.trim()) {
+      lines.push(`Barrio: ${payload.delivery_neighborhood.trim()}`);
+    }
+    lines.push(`Telefono: ${payload.delivery_phone?.trim() || "Sin telefono"}`);
     lines.push(separator());
     lines.push("PRODUCTOS");
 
@@ -207,12 +218,18 @@ export function formatTicket(
 
   const lines: string[] = [];
   const isKitchen = destination === "kitchen";
+  const isIndependentDelivery =
+    !isKitchen &&
+    payload.order_type === "takeaway" &&
+    payload.delivery_method === "delivery";
 
   lines.push("");
   lines.push("             PEDIDOS360");
   if (payload.restaurant_name) lines.push(payload.restaurant_name);
   if (payload.order_number != null) {
-    lines.push(`ORDEN No. ${payload.order_number}`);
+    lines.push(isIndependentDelivery
+      ? `[[P360_BIG_ON]]ORDEN No. ${payload.order_number}[[P360_BIG_OFF]]`
+      : `ORDEN No. ${payload.order_number}`);
   }
 
   const date = formatDate(payload.order_created_at);
@@ -300,6 +317,46 @@ export function formatTicket(
     lines.push("");
     lines.push("OBSERVACIONES:");
     lines.push(payload.notes.trim());
+  }
+
+  if (isIndependentDelivery) {
+    lines.push("");
+    lines.push("");
+    lines.push("");
+    lines.push("");
+    lines.push("          -------- CORTAR AQUI --------");
+    lines.push("");
+    lines.push("");
+    lines.push("");
+    lines.push("");
+    lines.push("[[P360_BIG_ON]]COMPROBANTE DOMICILIO[[P360_BIG_OFF]]");
+    if (payload.order_number != null) {
+      lines.push(`[[P360_BIG_ON]]ORDEN No. ${payload.order_number}[[P360_BIG_OFF]]`);
+    }
+    if (payload.customer_name?.trim()) {
+      lines.push(`CLIENTE: ${payload.customer_name.trim()}`);
+    }
+    if (payload.delivery_address?.trim()) {
+      lines.push(`Direccion: ${payload.delivery_address.trim()}`);
+    }
+    if (payload.delivery_neighborhood?.trim()) {
+      lines.push(`Barrio: ${payload.delivery_neighborhood.trim()}`);
+    }
+    lines.push(`Telefono: ${payload.delivery_phone?.trim() || "Sin telefono"}`);
+    lines.push(separator());
+    lines.push("PRODUCTOS");
+
+    for (const item of payload.items) {
+      lines.push(...formatItem(item, "cashier"));
+      lines.push("");
+    }
+
+    lines.push(separator());
+    lines.push("[[P360_BIG_ON]]VALOR DOMICILIO[[P360_BIG_OFF]]");
+    lines.push("$ __________________");
+    lines.push("");
+    lines.push("[[P360_BIG_ON]]VALOR TOTAL[[P360_BIG_OFF]]");
+    lines.push("$ __________________");
   }
 
   lines.push("");

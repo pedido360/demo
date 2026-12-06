@@ -5,6 +5,10 @@ export interface CreateOrderInput {
 
     customerName: string;
 
+    customerPhone: string;
+
+    neighborhood: string;
+
     deliveryMethod:
         | "Domicilio"
         | "Recoger";
@@ -36,12 +40,30 @@ export async function createOrder(
         throw new Error("Método de pago no permitido.");
     }
 
+    if (!input.customerName.trim() || !input.customerPhone.trim()) {
+        throw new Error("El nombre y el teléfono del cliente son obligatorios.");
+    }
+
+    if (
+        input.deliveryMethod === "Domicilio" &&
+        (!input.address.trim() || !input.neighborhood.trim())
+    ) {
+        throw new Error("La dirección y el barrio son obligatorios para domicilio.");
+    }
+
     const { data, error } = await supabase
         .from("orders")
         .insert({
             restaurant_id: input.restaurantId,
 
-            customer_name: input.customerName,
+            customer_name: input.customerName.trim(),
+
+            customer_phone: input.customerPhone.trim(),
+
+            neighborhood:
+                input.deliveryMethod === "Domicilio"
+                    ? input.neighborhood.trim()
+                    : null,
 
             delivery_method:
                 input.deliveryMethod,

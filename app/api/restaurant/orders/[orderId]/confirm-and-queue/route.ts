@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 
-type Row = Record<string, any>;
+type Row = Record<string, unknown>;
 
 function isUuid(value: string) {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -144,7 +144,7 @@ export async function POST(
 
         const { data: order, error: orderError } = await supabaseAdmin
             .from("orders")
-            .select("id, restaurant_id, order_number, status, source, customer_name, delivery_method, address, payment_method, cash_change, observations, items, subtotal, total, created_at")
+            .select("id, restaurant_id, order_number, status, source, customer_name, customer_phone, neighborhood, delivery_method, address, payment_method, cash_change, observations, items, subtotal, total, created_at")
             .eq("id", orderId)
             .eq("restaurant_id", profile.restaurant_id)
             .eq("source", "whatsapp")
@@ -168,6 +168,7 @@ export async function POST(
 
         const items = buildItems(order.items as unknown[]);
         const observations = text(order.observations);
+        const isDelivery = order.delivery_method === "Domicilio";
         const common = {
             channel: "whatsapp" as const,
             delivery_method: text(order.delivery_method) === "Domicilio"
@@ -177,11 +178,12 @@ export async function POST(
             order_number: order.order_number,
             order_created_at: order.created_at,
             customer_name: text(order.customer_name),
+            delivery_phone: text(order.customer_phone),
+            delivery_neighborhood: text(order.neighborhood),
+            delivery_address: isDelivery ? text(order.address) : null,
             items,
             notes: observations,
         };
-
-        const isDelivery = order.delivery_method === "Domicilio";
 
         const cashierPayload = {
             ...common,

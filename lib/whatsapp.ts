@@ -3,7 +3,9 @@ import { restaurant } from "@/data/restaurant";
 
 interface OrderInfo {
     customerName: string;
+    customerPhone: string;
     address: string;
+    neighborhood: string;
     restaurantAddress: string;
     deliveryMethod: "Domicilio" | "Recoger";
     paymentMethod: string;
@@ -47,6 +49,10 @@ export function buildWhatsAppMessage(
         `👤 Nombre: ${order.customerName}`
     );
 
+    lines.push(
+        `📱 Teléfono: ${order.customerPhone}`
+    );
+
     if (order.deliveryMethod === "Domicilio") {
         lines.push(
             "🛵 Entrega: Domicilio"
@@ -54,6 +60,10 @@ export function buildWhatsAppMessage(
 
         lines.push(
             `📍 Dirección: ${order.address}`
+        );
+
+        lines.push(
+            `🏘️ Barrio: ${order.neighborhood}`
         );
     } else {
         lines.push(

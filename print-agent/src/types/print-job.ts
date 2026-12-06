@@ -76,6 +76,7 @@ export interface PrintJobPayload {
   delivery_method?: "Domicilio" | "Recoger" | "delivery" | "pickup";
   delivery_address?: string | null;
   delivery_phone?: string | null;
+  delivery_neighborhood?: string | null;
   informational_payment_method?: "cash" | "transfer" | null;
   restaurant_name?: string;
   order_number?: number | string;

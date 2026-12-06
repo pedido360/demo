@@ -160,9 +160,79 @@ public static class Pedidos360GdiPrinter {
                 }
 
                 int lineIndex = 0;
+                bool linesWrapped = false;
 
                 doc.PrintPage += (sender, e) => {
                     RectangleF bounds = e.MarginBounds;
+
+                    if (!linesWrapped) {
+                        var wrappedLines = new System.Collections.Generic.List<
+                            System.Tuple<string, bool>>();
+
+                        foreach (var originalLine in printLines) {
+                            Font font = originalLine.Item2 ? bigFont : normalFont;
+                            var elements = new System.Collections.Generic.List<string>();
+                            var enumerator =
+                                System.Globalization.StringInfo.GetTextElementEnumerator(
+                                    originalLine.Item1);
+
+                            while (enumerator.MoveNext())
+                                elements.Add(enumerator.GetTextElement());
+
+                            var currentElements = new System.Collections.Generic.List<string>();
+
+                            foreach (string element in elements) {
+                                string candidate =
+                                    string.Concat(currentElements.ToArray()) + element;
+
+                                float candidateWidth = e.Graphics.MeasureString(
+                                    candidate.Length == 0 ? " " : candidate,
+                                    font,
+                                    format
+                                ).Width;
+
+                                if (candidateWidth <= bounds.Width ||
+                                    currentElements.Count == 0) {
+                                    currentElements.Add(element);
+                                    continue;
+                                }
+
+                                int lastWhitespace = -1;
+                                for (int i = 0; i < currentElements.Count; i++) {
+                                    if (string.IsNullOrWhiteSpace(currentElements[i]))
+                                        lastWhitespace = i;
+                                }
+
+                                if (lastWhitespace >= 0) {
+                                    var completed = currentElements.GetRange(
+                                        0, lastWhitespace + 1);
+                                    wrappedLines.Add(System.Tuple.Create(
+                                        string.Concat(completed.ToArray()),
+                                        originalLine.Item2));
+
+                                    currentElements = currentElements.GetRange(
+                                        lastWhitespace + 1,
+                                        currentElements.Count - lastWhitespace - 1);
+                                } else {
+                                    wrappedLines.Add(System.Tuple.Create(
+                                        string.Concat(currentElements.ToArray()),
+                                        originalLine.Item2));
+                                    currentElements.Clear();
+                                }
+
+                                currentElements.Add(element);
+                            }
+
+                            wrappedLines.Add(System.Tuple.Create(
+                                string.Concat(currentElements.ToArray()),
+                                originalLine.Item2));
+                        }
+
+                        printLines.Clear();
+                        printLines.AddRange(wrappedLines);
+                        linesWrapped = true;
+                    }
+
                     float y = bounds.Top;
 
                     while (lineIndex < printLines.Count) {

@@ -53,6 +53,8 @@ export interface PendingOrder {
     id: string;
     order_number?: number | null;
     customer_name: string;
+    customer_phone: string | null;
+    neighborhood: string | null;
     delivery_method: string;
     address: string | null;
     payment_method: string;
@@ -109,6 +111,8 @@ function matchesSearch(order: PendingOrder, value: string) {
     const searchable = [
         String(order.order_number ?? ""),
         order.customer_name,
+        order.customer_phone ?? "",
+        order.neighborhood ?? "",
         order.address ?? "",
         order.observations ?? "",
         order.payment_method,
@@ -511,10 +515,22 @@ export default function PendingOrders({
                                                         </p>
 
                                                         <p>
-                                                            📍{" "}
-                                                            {order.address ??
-                                                                "Sin dirección"}
+                                                            📱 Teléfono:{" "}
+                                                            {order.customer_phone || "Sin teléfono"}
                                                         </p>
+
+                                                        {order.delivery_method === "Domicilio" && (
+                                                            <>
+                                                                <p>
+                                                                    📍 Dirección:{" "}
+                                                                    {order.address || "Sin dirección"}
+                                                                </p>
+                                                                <p>
+                                                                    🏘️ Barrio:{" "}
+                                                                    {order.neighborhood || "Sin barrio"}
+                                                                </p>
+                                                            </>
+                                                        )}
 
                                                         <p>
                                                             💳{" "}
@@ -877,6 +893,11 @@ export default function PendingOrders({
                                                     </div>
 
                                                     <div>
+                                                        Teléfono:{" "}
+                                                        {order.customer_phone || "Sin teléfono"}
+                                                    </div>
+
+                                                    <div>
                                                         Entrega:{" "}
                                                         {order.delivery_method}
                                                     </div>
@@ -884,10 +905,16 @@ export default function PendingOrders({
                                                     {order.delivery_method ===
                                                         "Domicilio" &&
                                                     order.address ? (
-                                                        <div>
-                                                            Dirección:{" "}
-                                                            {order.address}
-                                                        </div>
+                                                        <>
+                                                            <div>
+                                                                Dirección:{" "}
+                                                                {order.address}
+                                                            </div>
+                                                            <div>
+                                                                Barrio:{" "}
+                                                                {order.neighborhood || "Sin barrio"}
+                                                            </div>
+                                                        </>
                                                     ) : null}
 
                                                     <div>

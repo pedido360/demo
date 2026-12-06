@@ -3,7 +3,6 @@
 import { useState } from "react";
 import PendingOrders, { type PendingOrder } from "@/components/restaurant/PendingOrders";
 import OrdersConsolidated from "@/components/restaurant/OrdersConsolidated";
-import GeneralCollectionConsolidated from "@/components/restaurant/GeneralCollectionConsolidated";
 import RestaurantAccounts from "@/components/restaurant/RestaurantAccounts";
 import RestaurantJourneyHistory from "@/components/restaurant/RestaurantJourneyHistory";
 import WaiterManagement from "@/components/admin/waiters/WaiterManagement";
@@ -71,10 +70,6 @@ export default function RestaurantDashboardOperations({
                 </div>
             </div>
 
-            <GeneralCollectionConsolidated
-                orders={confirmedOrders}
-                waiterSalesReport={waiterSalesReport}
-            />
         </section>
 
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">

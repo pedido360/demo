@@ -962,6 +962,80 @@ export default function RestaurantAccounts({
                                 </div>
                             </div>
                         </div>
+
+                        <div className="h-1 w-full rounded-full bg-green-500" />
+                        <div className="space-y-3">
+                            <h4 className="text-sm font-bold text-gray-800">Pedidos WhatsApp</h4>
+                            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Pedidos confirmados</p>
+                                    <p className="font-bold">{Number(salesReport.whatsappSummary?.orderCount ?? 0)}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Ventas WhatsApp</p>
+                                    <p className="font-bold">{money(Number(salesReport.whatsappSummary?.sales ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Efectivo reportado</p>
+                                    <p className="font-bold">{money(Number(salesReport.whatsappSummary?.reportedCash ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Transferencias reportadas</p>
+                                    <p className="font-bold">{money(Number(salesReport.whatsappSummary?.reportedTransfer ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Total pagos reportados</p>
+                                    <p className="font-bold">{money(Number(salesReport.whatsappSummary?.reportedPayments ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Pagos verificados</p>
+                                    <p className="font-bold text-green-700">{money(Number(salesReport.whatsappSummary?.verifiedPayments ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Pendientes de verificación</p>
+                                    <p className="font-bold text-orange-700">{money(Number(salesReport.whatsappSummary?.pendingVerification ?? 0))}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="h-1 w-full rounded-full bg-orange-500" />
+                        <div className="space-y-3">
+                            <h4 className="text-sm font-bold text-gray-800">Consolidado general de jornada</h4>
+                            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Total pedidos confirmados</p>
+                                    <p className="font-bold">{Number(salesReport.generalSummary?.confirmedOrderCount ?? 0)}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Ventas totales</p>
+                                    <p className="font-bold">{money(Number(salesReport.generalSummary?.confirmedSales ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Efectivo reportado</p>
+                                    <p className="font-bold">{money(Number(salesReport.generalSummary?.reportedCash ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Transferencias reportadas</p>
+                                    <p className="font-bold">{money(Number(salesReport.generalSummary?.reportedTransfer ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Total pagos reportados</p>
+                                    <p className="font-bold">{money(Number(salesReport.generalSummary?.reportedPayments ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Pagos verificados</p>
+                                    <p className="font-bold text-green-700">{money(Number(salesReport.generalSummary?.verifiedPayments ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Pendientes de verificación</p>
+                                    <p className="font-bold text-orange-700">{money(Number(salesReport.generalSummary?.pendingVerification ?? 0))}</p>
+                                </div>
+                                <div className="rounded-lg bg-white p-3">
+                                    <p className="text-xs text-gray-500">Saldo pendiente por cobrar</p>
+                                    <p className="font-bold text-red-700">{money(Number(salesReport.generalSummary?.balanceDue ?? 0))}</p>
+                                </div>
+                            </div>
+                        </div>
                             </>
                         )}
 

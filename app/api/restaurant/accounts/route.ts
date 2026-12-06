@@ -147,6 +147,43 @@ export async function GET() {
             if (journeyOrdersError) throw journeyOrdersError;
 
             const orders = journeyOrders ?? [];
+
+            const { data: whatsappOrders, error: whatsappOrdersError } = await supabaseAdmin
+                .from("orders")
+                .select("id, total, payment_method, created_at")
+                .eq("restaurant_id", context.restaurantId)
+                .eq("status", "confirmed")
+                .eq("source", "whatsapp")
+                .gte("created_at", journey.opened_at)
+                .lte("created_at", new Date().toISOString())
+                .order("created_at", { ascending: true });
+
+            if (whatsappOrdersError) throw whatsappOrdersError;
+
+            const whatsappSales = (whatsappOrders ?? []).reduce(
+                (sum, order) => sum + Number(order.total || 0), 0
+            );
+
+            const whatsappCash = (whatsappOrders ?? [])
+                .filter(order => order.payment_method === "Efectivo")
+                .reduce((sum, order) => sum + Number(order.total || 0), 0);
+
+            const whatsappTransfer = (whatsappOrders ?? [])
+                .filter(order => order.payment_method === "Transferencia")
+                .reduce((sum, order) => sum + Number(order.total || 0), 0);
+
+            const whatsappReported = whatsappCash + whatsappTransfer;
+
+            const whatsappSummary = {
+                orderCount: (whatsappOrders ?? []).length,
+                sales: whatsappSales,
+                reportedCash: whatsappCash,
+                reportedTransfer: whatsappTransfer,
+                reportedPayments: whatsappReported,
+                verifiedPayments: whatsappReported,
+                pendingVerification: 0
+            };
+
             const orderIds = orders.map(o => o.id);
             const sessionIds = [...new Set(orders.map(o => o.table_session_id).filter(Boolean))];
             const reportWaiterIds = [...new Set(orders.map(o => o.waiter_id))];
@@ -293,11 +330,11 @@ export async function GET() {
                         verifiedAmount - Math.min(reversed, verifiedAmount)
                     );
 
+                    const verifiedForPayment = Math.min(netReported, netVerified);
+
                     methods[method].reported += netReported;
-                    methods[method].verified += Math.min(netReported, netVerified);
-                    methods[method].pending += Math.max(
-                        0, netReported - netVerified
-                    );
+                    methods[method].verified += verifiedForPayment;
+                    methods[method].pending += netReported - verifiedForPayment;
                 }
 
                 return {
@@ -334,6 +371,21 @@ export async function GET() {
 
             const pendingVerification =
                 independentSummary.pending + tableSummary.pending;
+
+            const generalSummary = {
+                confirmedOrderCount: confirmedOrders.length + whatsappSummary.orderCount,
+                confirmedSales: confirmedSales + whatsappSummary.sales,
+                reportedCash: reportedCash + whatsappSummary.reportedCash,
+                reportedTransfer: reportedTransfer + whatsappSummary.reportedTransfer,
+                reportedPayments: reportedPayments + whatsappSummary.reportedPayments,
+                verifiedPayments: verifiedPayments + whatsappSummary.verifiedPayments,
+                pendingVerification: pendingVerification + whatsappSummary.pendingVerification,
+                balanceDue: Math.max(
+                    0,
+                    confirmedSales + whatsappSummary.sales -
+                    reportedPayments - whatsappSummary.reportedPayments
+                )
+            };
 
             const byWaiter = new Map();
 
@@ -385,6 +437,9 @@ export async function GET() {
                     pendingVerification,
                     balanceDue: Math.max(0, confirmedSales - reportedPayments)
                 },
+
+                whatsappSummary,
+                generalSummary,
 
                 byWaiter: [...byWaiter.values()],
 

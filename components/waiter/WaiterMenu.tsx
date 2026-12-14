@@ -187,6 +187,10 @@ function WaiterMenuContent({
     const [independentOrdersOpen, setIndependentOrdersOpen] = useState(false);
     const [independentOrdersMessage, setIndependentOrdersMessage] = useState("");
     const [retryingPrintJobId, setRetryingPrintJobId] = useState<string | null>(null);
+    const [printReprintFeedback, setPrintReprintFeedback] = useState<{
+        type: "success" | "error" | "warning";
+        message: string;
+    } | null>(null);
     const [independentPaymentAmount, setIndependentPaymentAmount] = useState("");
     const [independentPaymentMethod, setIndependentPaymentMethod] = useState<"cash" | "transfer">("cash");
     const [independentPaymentReference, setIndependentPaymentReference] = useState("");
@@ -411,10 +415,19 @@ function WaiterMenuContent({
     async function retryPrintJob(orderId: string, jobId: string) {
         if (retryingPrintJobId) return;
 
+        const confirmed = window.confirm(
+            "¿Solicitar la reimpresión de este ticket? Si la impresora alcanzó a imprimirlo, podría salir un duplicado físico. Verifica Caja o Cocina antes de continuar."
+        );
+        if (!confirmed) return;
+
         setRetryingPrintJobId(jobId);
-        setIndependentOrdersMessage("");
+        setPrintReprintFeedback(null);
+        let requestStarted = false;
 
         try {
+            const idempotencyKey = crypto.randomUUID();
+            requestStarted = true;
+
             const response = await fetch("/api/waiters/account", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -422,20 +435,51 @@ function WaiterMenuContent({
                     action: "retry_print_job",
                     orderId,
                     jobId,
+                    idempotencyKey,
                 }),
             });
+
             const result = await response.json().catch(() => null);
 
             if (!response.ok || !result?.success) {
-                throw new Error(result?.message || "No fue posible solicitar la reimpresión.");
+                setPrintReprintFeedback({
+                    type: "error",
+                    message: result?.message || "No fue posible solicitar la reimpresión. Verifica el estado del trabajo antes de volver a intentarlo.",
+                });
+                return;
             }
 
-            await loadIndependentOrders();
-            setIndependentOrdersMessage(result.message || "Reimpresión enviada a la cola.");
+            setPrintReprintFeedback({
+                type: "success",
+                message: result.message || "Reimpresión solicitada correctamente. El trabajo volvió a la cola; falta la confirmación física de la impresora.",
+            });
+
+            const refreshes: Promise<unknown>[] = [loadIndependentOrders()];
+
+            if (selectedSession?.id && selectedSession.isMine) {
+                refreshes.push(
+                    fetch(`/api/waiters/account?sessionId=${encodeURIComponent(selectedSession.id)}`, {
+                        cache: "no-store",
+                    }).then(async accountResponse => {
+                        const accountResult = await accountResponse.json().catch(() => null);
+
+                        if (!accountResponse.ok || !accountResult?.success) {
+                            throw new Error(accountResult?.message || "No fue posible actualizar la cuenta de la mesa.");
+                        }
+
+                        setAccount(accountResult.account);
+                    })
+                );
+            }
+
+            await Promise.allSettled(refreshes);
         } catch (error) {
-            setIndependentOrdersMessage(
-                error instanceof Error ? error.message : "No fue posible solicitar la reimpresión."
-            );
+            setPrintReprintFeedback({
+                type: requestStarted ? "warning" : "error",
+                message: requestStarted
+                    ? "No se pudo confirmar la respuesta del servidor. Actualiza el historial y verifica el estado del ticket antes de solicitar otra reimpresión."
+                    : error instanceof Error ? error.message : "No fue posible iniciar la solicitud de reimpresión.",
+            });
         } finally {
             setRetryingPrintJobId(null);
         }
@@ -1370,8 +1414,20 @@ function WaiterMenuContent({
                             </div>
 
                             {independentOrdersMessage && (
-                                <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                                <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
                                     {independentOrdersMessage}
+                                </p>
+                            )}
+                            {printReprintFeedback && (
+                                <p
+                                    role={printReprintFeedback.type === "success" ? "status" : "alert"}
+                                    className={`rounded-lg p-3 text-sm ${
+                                        printReprintFeedback.type === "success" ? "bg-green-50 text-green-800" :
+                                        printReprintFeedback.type === "warning" ? "bg-amber-50 text-amber-900" :
+                                        "bg-red-50 text-red-700"
+                                    }`}
+                                >
+                                    {printReprintFeedback.message}
                                 </p>
                             )}
 
@@ -1567,7 +1623,7 @@ function WaiterMenuContent({
                                                                             cancelled: "Cancelado",
                                                                         }[job.status] ?? "IMPRESIÓN PENDIENTE"}
                                                                     </p>
-                                                                    {job.status === "failed" && (
+                                                                    {Boolean(job.last_error?.trim()) && ["failed", "submitted"].includes(job.status) && (
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => void retryPrintJob(order.id, job.id)}
@@ -2144,7 +2200,7 @@ function WaiterMenuContent({
                                                                             <p className={`font-semibold ${failed ? "text-red-700" : completed ? "text-green-700" : "text-gray-800"}`}>
                                                                                 {destination}: {statusLabels[job.status] ?? "Estado desconocido"}
                                                                             </p>
-                                                                            {failed && (
+                                                                            {Boolean(job.last_error?.trim()) && ["failed", "submitted"].includes(job.status) && (
                                                                                 <button
                                                                                     type="button"
                                                                                     onClick={() => void retryPrintJob(order.id, job.id)}
@@ -2310,6 +2366,18 @@ function WaiterMenuContent({
                         {pendingOrder && (
                             <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                                 Hay una confirmación pendiente. El contenido del pedido está bloqueado para evitar duplicados o cambios. Usa «Reintentar confirmación» para consultar el mismo pedido.
+                            </p>
+                        )}
+                        {printReprintFeedback && (
+                            <p
+                                role={printReprintFeedback.type === "success" ? "status" : "alert"}
+                                className={`rounded-lg p-3 text-sm ${
+                                    printReprintFeedback.type === "success" ? "bg-green-50 text-green-800" :
+                                    printReprintFeedback.type === "warning" ? "bg-amber-50 text-amber-900" :
+                                    "bg-red-50 text-red-700"
+                                }`}
+                            >
+                                {printReprintFeedback.message}
                             </p>
                         )}
                         {orderMessage && (

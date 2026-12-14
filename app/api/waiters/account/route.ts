@@ -331,10 +331,15 @@ export async function POST(request: NextRequest) {
         if (input.action === "retry_print_job") {
             const orderId = input.orderId;
             const jobId = input.jobId;
+            const idempotencyKey = input.idempotencyKey;
 
-            if (!validId(orderId) || !validId(jobId)) {
+            if (
+                !validId(orderId) ||
+                !validId(jobId) ||
+                !validId(idempotencyKey)
+            ) {
                 return NextResponse.json(
-                    { success: false, message: "El pedido o trabajo de impresión no es válido." },
+                    { success: false, message: "El pedido, trabajo o identificador de solicitud no es válido." },
                     { status: 400 }
                 );
             }
@@ -358,7 +363,7 @@ export async function POST(request: NextRequest) {
 
             const { data: job, error: jobError } = await supabaseAdmin
                 .from("print_jobs")
-                .select("id, status")
+                .select("id, status, last_error")
                 .eq("id", jobId)
                 .eq("service_order_id", orderId)
                 .eq("restaurant_id", context.profile.restaurant_id)
@@ -373,16 +378,26 @@ export async function POST(request: NextRequest) {
                 );
             }
 
-            if (job.status !== "failed") {
+            if (
+                !["failed", "submitted"].includes(job.status) ||
+                typeof job.last_error !== "string" ||
+                !job.last_error.trim()
+            ) {
                 return NextResponse.json(
-                    { success: false, message: "Solo se pueden reimprimir trabajos con error." },
+                    { success: false, message: "Este trabajo no tiene un error pendiente de recuperación." },
                     { status: 409 }
                 );
             }
 
             const { error: retryError } = await supabaseAdmin.rpc(
-                "retry_print_job",
-                { p_job_id: jobId }
+                "request_waiter_print_reprint",
+                {
+                    p_job_id: jobId,
+                    p_restaurant_id: context.profile.restaurant_id,
+                    p_profile_id: context.profile.id,
+                    p_waiter_id: context.waiter.waiterId,
+                    p_idempotency_key: idempotencyKey,
+                }
             );
 
             if (retryError) {
@@ -390,7 +405,10 @@ export async function POST(request: NextRequest) {
             }
 
             return NextResponse.json(
-                { success: true, message: "Trabajo enviado nuevamente a la cola de impresión." },
+                {
+                    success: true,
+                    message: "Reimpresión solicitada correctamente. El trabajo volvió a la cola; espera la confirmación de la impresora.",
+                },
                 { headers: { "Cache-Control": "no-store" } }
             );
         }
